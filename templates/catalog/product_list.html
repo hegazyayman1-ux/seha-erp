@@ -1,0 +1,274 @@
+{% extends "layouts/base.html" %}
+{% block title %}الأصناف والباندلز — SEHA{% endblock %}
+{% block nav_catalog %}active{% endblock %}
+{% block nav_inv_open %}open{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">المخازن › الأصناف والباندلز</div>
+    <div class="pg-title">الأصناف والباندلز</div>
+  </div>
+</div>
+
+<!-- tabs -->
+<div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px">
+  <a href="{% url 'catalog:product_list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"
+     style="padding:9px 22px;font-size:.9rem;font-weight:600;text-decoration:none;border-bottom:2px solid var(--accent);margin-bottom:-2px;color:var(--accent)">
+    الأصناف
+  </a>
+  <a href="{% url 'catalog:bundle_list' %}"
+     style="padding:9px 22px;font-size:.9rem;font-weight:600;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--text-secondary)">
+    الباندلز
+  </a>
+</div>
+
+<!-- actions bar -->
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+  <form method="get" style="display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap">
+    <div class="search-wrap" style="max-width:300px;min-width:200px;flex:1">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="الكود أو الاسم أو الباركود" class="form-ctrl">
+      <span class="search-ico">🔍</span>
+    </div>
+    <select name="company" class="form-ctrl filter-sel">
+      <option value="">كل الشركات</option>
+      {% for c in companies %}<option value="{{ c.pk }}" {% if filters.company == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+    </select>
+    <select name="type" class="form-ctrl filter-sel">
+      <option value="">كل الأنواع</option>
+      <option value="individual" {% if filters.type == 'individual' %}selected{% endif %}>فردي</option>
+      <option value="promo_pack" {% if filters.type == 'promo_pack' %}selected{% endif %}>برومو باك</option>
+      <option value="individual_promo" {% if filters.type == 'individual_promo' %}selected{% endif %}>فردي برومو</option>
+    </select>
+    <select name="brand" class="form-ctrl filter-sel">
+      <option value="">كل البراندات</option>
+      {% for b in brands %}<option value="{{ b.pk }}" {% if filters.brand == b.pk|stringformat:'s' %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <select name="status" class="form-ctrl filter-sel">
+      <option value="">الحالة</option>
+      <option value="active" {% if filters.status == 'active' %}selected{% endif %}>نشط</option>
+      <option value="suspended" {% if filters.status == 'suspended' %}selected{% endif %}>موقوف</option>
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">فلترة</button>
+    {% if filters.q or filters.type or filters.company or filters.brand or filters.status %}
+    <a href="{% url 'catalog:product_list' %}" class="btn btn-ghost btn-sm">مسح</a>
+    {% endif %}
+  </form>
+
+  <div style="display:flex;gap:8px;flex-shrink:0">
+    <a href="{% url 'catalog:product_export' %}?{{ request.GET.urlencode }}" class="btn btn-secondary btn-sm">
+      ⬇ تصدير Excel
+    </a>
+    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('import-modal').style.display='flex'">
+      📥 استيراد
+    </button>
+    <a href="{% url 'catalog:product_add' %}" class="btn btn-primary btn-sm">+ إضافة صنف</a>
+  </div>
+</div>
+
+<!-- table -->
+<div class="card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:40px"></th>
+        <th>الكود (SKU)</th>
+        <th>الباركود</th>
+        <th>الاسم</th>
+        <th>النوع</th>
+        <th>البراند</th>
+        <th>الحد الأدنى</th>
+        <th>الشركة</th>
+        <th>الحالة</th>
+        <th>أفعال</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td>
+          {% if p.image %}<img src="{{ p.image.url }}" style="width:32px;height:32px;object-fit:cover;border-radius:6px">
+          {% else %}<div style="width:32px;height:32px;border-radius:6px;background:#f0f4f1;display:flex;align-items:center;justify-content:center;font-size:14px">🖼</div>{% endif %}
+        </td>
+        <td class="fw-500">{{ p.sku }}</td>
+        <td class="text-muted text-sm">{{ p.barcode|default:"—" }}</td>
+        <td>{{ p.name }}</td>
+        <td>
+          {% if p.product_type == 'individual' %}
+            <span class="badge badge-success"><span class="dot"></span> فردي</span>
+          {% elif p.product_type == 'promo_pack' %}
+            <span class="badge badge-purple"><span class="dot"></span> برومو باك</span>
+          {% else %}
+            <span class="badge badge-info"><span class="dot"></span> فردي برومو</span>
+          {% endif %}
+        </td>
+        <td class="text-sm">{{ p.brand.name|default:"—" }}</td>
+        <td class="text-sm text-muted">{{ p.min_stock_level }}</td>
+        <td class="text-sm">{{ p.company.name_ar }}</td>
+        <td>
+          {% if p.status == 'active' %}
+            <span class="badge badge-success"><span class="dot"></span> نشط</span>
+          {% else %}
+            <span class="badge badge-danger"><span class="dot"></span> موقوف</span>
+          {% endif %}
+        </td>
+        <td>
+          <div style="display:flex;gap:8px;align-items:center">
+            <a href="{% url 'catalog:product_edit' p.pk %}" class="btn-link-danger" style="color:var(--accent)">تعديل</a>
+            <a href="{% url 'catalog:product_view' p.pk %}" class="text-muted text-sm" style="text-decoration:none">الحركات</a>
+            {% if p.product_type == 'promo_pack' %}
+            <button class="btn-link-danger" onclick="openBreakModal({{ p.pk }}, '{{ p.name|escapejs }}', '{{ p.sku|escapejs }}')">فك</button>
+            {% endif %}
+            {% if p.status == 'active' %}
+            <button class="btn-link-danger" onclick="openSuspendModal({{ p.pk }}, '{{ p.name|escapejs }}')">إيقاف</button>
+            {% else %}
+            <button class="btn-link-danger" style="color:var(--success)" onclick="toggleStatus({{ p.pk }})">تفعيل</button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="10" class="text-center text-muted" style="padding:40px">لا توجد أصناف مطابقة</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="note-box">الفردي برومو بيتضاف وقت تعريف مكوّنات البرومو باك. التصنيف والقسم والبراند اختيار جوه إضافة الصنف. الصلاحيات بتتحدد من صفحة المستخدمين في الإعدادات.</div>
+</div>
+
+<!-- ══ IMPORT MODAL ══ -->
+<div id="import-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
+  <div class="card" style="width:520px;max-width:95vw;padding:24px;position:relative">
+    <button onclick="document.getElementById('import-modal').style.display='none'" style="position:absolute;top:14px;left:14px;background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--text-muted)">✕</button>
+    <div style="font-size:1.1rem;font-weight:700;margin-bottom:16px">استيراد أصناف من Excel</div>
+
+    <div id="drop-zone" style="border:2px dashed var(--border);border-radius:10px;padding:30px;text-align:center;cursor:pointer;margin-bottom:16px;transition:all .15s"
+         onclick="document.getElementById('imp-file').click()"
+         ondragover="event.preventDefault();this.style.borderColor='var(--accent)'"
+         ondragleave="this.style.borderColor='var(--border)'"
+         ondrop="handleDrop(event)">
+      <div style="font-size:2rem;margin-bottom:8px">📂</div>
+      <div class="text-sm text-muted">اسحب ملف هنا أو اضغط للاختيار</div>
+      <div class="form-hint">xlsx, xls, csv</div>
+    </div>
+    <input type="file" id="imp-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="startImport(this.files[0])">
+
+    <div id="imp-result" style="display:none">
+      <div id="imp-summary" class="alert" style="margin-bottom:12px"></div>
+      <div id="imp-details" style="max-height:220px;overflow-y:auto"></div>
+    </div>
+    <div id="imp-loading" style="display:none;text-align:center;padding:20px;color:var(--text-muted)">⏳ جاري الاستيراد...</div>
+  </div>
+</div>
+
+<!-- ══ SUSPEND MODAL ══ -->
+<div id="suspend-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
+  <div class="card" style="width:420px;max-width:95vw;padding:24px;position:relative">
+    <button onclick="document.getElementById('suspend-modal').style.display='none'" style="position:absolute;top:14px;left:14px;background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--text-muted)">✕</button>
+    <div style="font-size:1.1rem;font-weight:700;margin-bottom:4px">إيقاف الصنف</div>
+    <div id="suspend-name" class="text-muted text-sm" style="margin-bottom:16px"></div>
+    <div class="alert" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;margin-bottom:14px">
+      ⚠ الإيقاف مايمنعش حاجة — الرصيد والحركات والطلبات المفتوحة تفضل زي ما هي، وتقدر تقفّله تاني.
+    </div>
+    <div class="form-group">
+      <label class="form-label">سبب الإيقاف <span class="text-muted">(اختياري)</span></label>
+      <input type="text" id="suspend-reason" class="form-ctrl" placeholder="اختياري">
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-ghost" onclick="document.getElementById('suspend-modal').style.display='none'">رجوع</button>
+      <button class="btn btn-danger" onclick="confirmSuspend()">إيقاف الصنف</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BREAK MODAL (skeleton) ══ -->
+<div id="break-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
+  <div class="card" style="width:540px;max-width:95vw;padding:24px;position:relative">
+    <button onclick="document.getElementById('break-modal').style.display='none'" style="position:absolute;top:14px;left:14px;background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--text-muted)">✕</button>
+    <div style="font-size:1.1rem;font-weight:700;margin-bottom:4px">فك البرومو باك</div>
+    <div id="break-info" class="text-muted text-sm" style="margin-bottom:16px"></div>
+    <div class="alert" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;margin-bottom:14px">
+      ⚠ الفك يشمل الرصيد كله في كل مخزن. التكلفة بتتوزع بنسبة سعر الجمهور للمكوّن. مفيش تراجع بالحذف، والتصحيح بيكون بحركة عكسية.
+    </div>
+    <div class="alert alert-info" style="margin-bottom:0">
+      هذه الوظيفة ستكون متاحة بعد بناء موديول المخازن والأرصدة.
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-ghost" onclick="document.getElementById('break-modal').style.display='none'">رجوع</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var _suspendPk = null;
+
+function openSuspendModal(pk, name) {
+  _suspendPk = pk;
+  document.getElementById('suspend-name').textContent = name;
+  document.getElementById('suspend-reason').value = '';
+  document.getElementById('suspend-modal').style.display = 'flex';
+}
+
+function openBreakModal(pk, name, sku) {
+  document.getElementById('break-info').textContent = name + ' — ' + sku;
+  document.getElementById('break-modal').style.display = 'flex';
+}
+
+function confirmSuspend() {
+  if (!_suspendPk) return;
+  var reason = document.getElementById('suspend-reason').value;
+  var fd = new FormData();
+  fd.append('reason', reason);
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('/inventory/products/' + _suspendPk + '/toggle/', {method:'POST', body:fd})
+    .then(r => r.json()).then(d => {
+      if (d.ok) location.reload();
+      else alert('حصل خطأ');
+    });
+}
+
+function toggleStatus(pk) {
+  if (!confirm('هتفعّل الصنف ده؟')) return;
+  var fd = new FormData();
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('/inventory/products/' + pk + '/toggle/', {method:'POST', body:fd})
+    .then(r => r.json()).then(d => { if (d.ok) location.reload(); });
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').style.borderColor = 'var(--border)';
+  var file = e.dataTransfer.files[0];
+  if (file) startImport(file);
+}
+
+function startImport(file) {
+  document.getElementById('imp-result').style.display = 'none';
+  document.getElementById('imp-loading').style.display = 'block';
+  var fd = new FormData();
+  fd.append('file', file);
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('{% url "catalog:product_import" %}', {method:'POST', body:fd})
+    .then(r => r.json()).then(d => {
+      document.getElementById('imp-loading').style.display = 'none';
+      document.getElementById('imp-result').style.display = 'block';
+      var sumEl = document.getElementById('imp-summary');
+      sumEl.className = d.errors > 0 ? 'alert alert-info' : 'alert alert-success';
+      sumEl.textContent = 'تمّ استيراد ' + d.created + ' صنف. تخطّي: ' + d.skipped + '. أخطاء: ' + d.errors;
+      var details = document.getElementById('imp-details');
+      details.innerHTML = '';
+      if (d.errors_list && d.errors_list.length) {
+        details.innerHTML += '<div class="form-label" style="margin-bottom:6px;color:var(--danger)">أخطاء:</div>';
+        d.errors_list.forEach(function(e) {
+          details.innerHTML += '<div class="form-hint" style="color:var(--danger)">صف ' + e.row + ': ' + e.msg + '</div>';
+        });
+      }
+    }).catch(function() {
+      document.getElementById('imp-loading').style.display = 'none';
+      alert('خطأ في الاستيراد');
+    });
+}
+</script>
+{% endblock %}

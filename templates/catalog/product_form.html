@@ -1,0 +1,566 @@
+{% extends "layouts/base.html" %}
+{% block title %}{% if product %}تعديل صنف{% else %}إضافة صنف{% endif %} — SEHA{% endblock %}
+{% block nav_catalog %}active{% endblock %}
+{% block nav_inv_open %}open{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">
+      المخازن › <a href="{% url 'catalog:product_list' %}" style="color:var(--accent);text-decoration:none">الأصناف والباندلز</a>
+      › {% if product %}تعديل: {{ product.sku }}{% else %}إضافة صنف جديد{% endif %}
+    </div>
+    <div class="pg-title">{% if product %}تعديل الصنف{% else %}إضافة صنف جديد{% endif %}</div>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" id="product-form" novalidate>
+{% csrf_token %}
+
+<div style="display:grid;grid-template-columns:1fr 260px;gap:20px;align-items:start">
+
+<!-- ══ MAIN COLUMN ══ -->
+<div>
+
+  <!-- نوع الصنف (add only) -->
+  {% if not product %}
+  <div class="card" style="padding:16px 20px;margin-bottom:16px">
+    <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">نوع الصنف</div>
+    <div style="display:flex;gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;max-width:360px">
+      <label style="flex:1;cursor:pointer">
+        <input type="radio" name="product_type" value="individual" id="pt-individual" style="display:none"
+               {% if initial.product_type != 'promo_pack' %}checked{% endif %} onchange="onTypeChange()">
+        <div class="ptype-opt" id="ptype-individual"
+             style="padding:10px;text-align:center;font-size:.88rem;font-weight:600;transition:all .15s;
+                    {% if initial.product_type != 'promo_pack' %}background:var(--accent);color:#fff{% else %}background:#f7faf8;color:var(--text-secondary){% endif %}">
+          صنف فردي
+        </div>
+      </label>
+      <label style="flex:1;cursor:pointer">
+        <input type="radio" name="product_type" value="promo_pack" id="pt-promo" style="display:none"
+               {% if initial.product_type == 'promo_pack' %}checked{% endif %} onchange="onTypeChange()">
+        <div class="ptype-opt" id="ptype-promo"
+             style="padding:10px;text-align:center;font-size:.88rem;font-weight:600;transition:all .15s;
+                    {% if initial.product_type == 'promo_pack' %}background:var(--accent);color:#fff{% else %}background:#f7faf8;color:var(--text-secondary){% endif %}">
+          برومو باك
+        </div>
+      </label>
+    </div>
+    <div class="form-hint" id="type-hint" style="margin-top:8px">
+      {% if initial.product_type == 'promo_pack' %}برومو باك بيتكوّن من أصناف فردية، وبيتولّد باندل تلقائي.{% else %}صنف فردي يمكن إضافته كمكوّن في برومو باك أو باندل.{% endif %}
+    </div>
+  </div>
+  {% else %}
+  <input type="hidden" name="product_type" value="{{ product.product_type }}">
+  {% endif %}
+
+  <!-- بيانات الصنف -->
+  <div class="card" style="padding:20px;margin-bottom:16px">
+    <div style="font-size:.95rem;font-weight:700;margin-bottom:16px">بيانات الصنف</div>
+
+    <!-- SKU -->
+    {% if not product %}
+    <div class="form-group">
+      <label class="form-label">الكود (SKU) <span class="req">*</span></label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" name="sku" id="sku-field" class="form-ctrl {% if errors.sku %}is-invalid{% endif %}"
+               value="{{ initial.sku }}" required style="flex:1">
+        <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
+          <input type="text" id="sku-prefix" class="form-ctrl" value="SHA" style="width:70px;text-align:center" placeholder="SHA">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="suggestSku()" style="white-space:nowrap">توليد</button>
+        </div>
+      </div>
+      {% if errors.sku %}<div class="form-err">{{ errors.sku }}</div>{% endif %}
+    </div>
+    {% else %}
+    <div class="form-group">
+      <label class="form-label">الكود (SKU)</label>
+      <input type="text" class="form-ctrl" value="{{ product.sku }}" disabled style="background:#f7faf8">
+      <div class="form-hint">الكود لا يمكن تغييره بعد الإنشاء</div>
+    </div>
+    {% endif %}
+
+    <!-- باركود -->
+    <div class="form-group">
+      <label class="form-label">الباركود</label>
+      <input type="text" name="barcode" class="form-ctrl {% if errors.barcode %}is-invalid{% endif %}"
+             value="{{ initial.barcode }}" placeholder="اختياري">
+      {% if errors.barcode %}<div class="form-err">{{ errors.barcode }}</div>{% endif %}
+    </div>
+
+    <!-- مكوّنات الاسم -->
+    <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px;margin-top:4px">مكوّنات الاسم</div>
+    <div style="background:#f7faf8;border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">البراند <span class="req">*</span></label>
+          <input type="text" name="name_brand" class="form-ctrl"
+                 value="{{ initial.name_brand }}" placeholder="e.g. Dove" required oninput="updateNamePreview()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">الصنف / التصنيف</label>
+          <input type="text" name="name_category" class="form-ctrl"
+                 value="{{ initial.name_category }}" placeholder="e.g. Body Wash" oninput="updateNamePreview()">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">اللون</label>
+          <input type="text" name="name_color" class="form-ctrl"
+                 value="{{ initial.name_color }}" placeholder="e.g. Blue" oninput="updateNamePreview()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">التفاصيل</label>
+          <input type="text" name="name_details" class="form-ctrl"
+                 value="{{ initial.name_details }}" placeholder="e.g. Sensitive" oninput="updateNamePreview()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">الحجم / الوزن</label>
+          <input type="text" name="name_size" class="form-ctrl"
+                 value="{{ initial.name_size }}" placeholder="e.g. 500ml" oninput="updateNamePreview()">
+        </div>
+      </div>
+      <div style="font-size:.82rem;color:var(--text-muted);margin-top:4px">
+        الاسم الكامل: <span id="name-preview" style="font-weight:600;color:var(--text)">
+          {% if product %}{{ product.name }}{% endif %}
+        </span>
+      </div>
+      <input type="hidden" id="product-name-parts" data-brand="{{ initial.name_brand }}" data-category="{{ initial.name_category }}" data-color="{{ initial.name_color }}" data-details="{{ initial.name_details }}" data-size="{{ initial.name_size }}">
+    </div>
+
+    <!-- براند + تصنيفات -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">البراند (من القائمة)</label>
+        <div style="display:flex;gap:6px">
+          <select name="brand" id="brand-select" class="form-ctrl" style="flex:1">
+            <option value="">— اختر البراند —</option>
+            {% for b in brands %}
+            <option value="{{ b.pk }}"
+              {% if initial.brand == b.pk|stringformat:'s' %}selected{% endif %}>
+              {{ b.name }}
+            </option>
+            {% endfor %}
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="showInlineAdd('brand')" title="براند جديد">+</button>
+        </div>
+        <div id="add-brand-box" style="display:none;margin-top:6px;display:none;gap:6px">
+          <input type="text" id="new-brand-name" class="form-ctrl" placeholder="اسم البراند الجديد">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="submitNewBrand()">إضافة</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="hideInlineAdd('brand')">إلغاء</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">التصنيف</label>
+        <div style="display:flex;gap:6px">
+          <select name="categories" id="cat-select" class="form-ctrl" multiple style="flex:1;min-height:60px">
+            {% for c in categories %}
+            <option value="{{ c.pk }}"
+              {% if c.pk|stringformat:'s' in selected_cat_ids %}selected{% endif %}>
+              {{ c.name }}
+            </option>
+            {% endfor %}
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="showInlineAdd('cat')" title="تصنيف جديد" style="align-self:flex-start">+</button>
+        </div>
+        <div id="add-cat-box" style="display:none;margin-top:6px;gap:6px">
+          <input type="text" id="new-cat-name" class="form-ctrl" placeholder="اسم التصنيف الجديد">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="submitNewCategory()">إضافة</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="hideInlineAdd('cat')">إلغاء</button>
+        </div>
+        <div class="form-hint">اضغط Ctrl + كليك لاختيار أكثر من تصنيف</div>
+      </div>
+    </div>
+
+    <!-- شركة + جهة تصنيع -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">الشركة <span class="req">*</span></label>
+        <select name="company" class="form-ctrl {% if errors.company %}is-invalid{% endif %}" {% if product %}disabled{% endif %} required>
+          <option value="">اختر الشركة</option>
+          {% for c in companies %}
+          <option value="{{ c.pk }}"
+            {% if not product and initial.company == c.pk|stringformat:'s' %}selected
+            {% elif product and product.company_id == c.pk %}selected{% endif %}>
+            {{ c.name_ar }}
+          </option>
+          {% endfor %}
+        </select>
+        {% if product %}<input type="hidden" name="company" value="{{ product.company_id }}">{% endif %}
+        {% if errors.company %}<div class="form-err">{{ errors.company }}</div>{% endif %}
+        {% if product %}<div class="form-hint">الشركة لا تتغير بعد الإنشاء</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">جهة التصنيع</label>
+        <input type="text" name="manufacturer" class="form-ctrl"
+               value="{{ initial.manufacturer }}" placeholder="اختياري">
+      </div>
+    </div>
+
+    <!-- قسم + وحدة -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">القسم</label>
+        <select name="department" class="form-ctrl">
+          <option value="">— بدون قسم —</option>
+          {% for val, label in department_choices %}
+          <option value="{{ val }}" {% if initial.department == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">وحدة القياس <span class="req">*</span></label>
+        <select name="unit" class="form-ctrl">
+          <option value="piece" {% if initial.unit == 'piece' %}selected{% endif %}>قطعة</option>
+          <option value="box" {% if initial.unit == 'box' %}selected{% endif %}>صندوق</option>
+          <option value="pack" {% if initial.unit == 'pack' %}selected{% endif %}>عبوة</option>
+          <option value="kg" {% if initial.unit == 'kg' %}selected{% endif %}>كيلو</option>
+          <option value="litre" {% if initial.unit == 'litre' %}selected{% endif %}>لتر</option>
+          <option value="other" {% if initial.unit == 'other' %}selected{% endif %}>أخرى</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- موقع الرف + zoho -->
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">موقع الرف</label>
+        <input type="text" name="shelf_location" class="form-ctrl"
+               value="{{ initial.shelf_location }}" placeholder="اختياري">
+      </div>
+      <div class="form-group">
+        <label class="form-label">معرّف Zoho</label>
+        <input type="text" name="zoho_id" class="form-ctrl"
+               value="{{ initial.zoho_id }}" placeholder="اختياري">
+      </div>
+    </div>
+
+    <!-- مخزون -->
+    {% if not product %}
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">الحد الأدنى للمخزون</label>
+        <input type="number" name="min_stock_level" class="form-ctrl" value="{{ initial.min_stock_level }}" min="0">
+      </div>
+      <div class="form-group">
+        <label class="form-label">الرصيد الافتتاحي</label>
+        <input type="number" name="opening_stock" class="form-ctrl" value="{{ initial.opening_stock }}" min="0">
+        <div class="form-hint">لأغراض ترحيل البيانات فقط</div>
+      </div>
+    </div>
+    {% else %}
+    <div class="form-group">
+      <label class="form-label">الحد الأدنى للمخزون</label>
+      <input type="number" name="min_stock_level" class="form-ctrl" value="{{ initial.min_stock_level }}" min="0">
+    </div>
+    {% endif %}
+
+    <!-- وصف -->
+    <div class="form-group">
+      <label class="form-label">الوصف</label>
+      <textarea name="description" class="form-ctrl" rows="3" placeholder="اختياري">{{ initial.description }}</textarea>
+    </div>
+  </div>
+
+  <!-- ══ برومو باك: المكوّنات ══ -->
+  <div id="promo-section" style="display:{% if initial.product_type == 'promo_pack' or product.product_type == 'promo_pack' %}block{% else %}none{% endif %}">
+    <div class="card" style="padding:20px;margin-bottom:16px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div style="font-size:.95rem;font-weight:700">مكوّنات البرومو باك</div>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="addPromoComp()">+ مكوّن</button>
+      </div>
+
+      {% if errors.components %}
+      <div class="form-err" style="margin-bottom:12px">
+        {% for e in errors.components %}{{ e }}{% if not forloop.last %} — {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+
+      <table style="width:100%;border-collapse:collapse;font-size:.86rem" id="promo-comps-table">
+        <thead>
+          <tr style="border-bottom:1px solid var(--border)">
+            <th style="padding:6px 8px;text-align:right;font-weight:600;color:var(--text-secondary)">الصنف الفردي</th>
+            <th style="padding:6px 8px;text-align:center;font-weight:600;color:var(--text-secondary);width:80px">الكمية</th>
+            <th style="padding:6px 8px;text-align:center;font-weight:600;color:var(--text-secondary);width:100px">نسبة التكلفة %</th>
+            <th style="width:36px"></th>
+          </tr>
+        </thead>
+        <tbody id="promo-comps-body">
+          {% if components %}
+            {% for comp in components %}
+            <tr class="comp-row" data-id="{{ comp.component.pk }}">
+              <td style="padding:6px 4px">
+                <select name="comp_product[]" class="form-ctrl comp-prod-sel" onchange="recalcRatio()">
+                  <option value="">— اختر الصنف —</option>
+                  {% for p in products_individual %}
+                  <option value="{{ p.pk }}" data-price="{{ p.retail_price }}"
+                    {% if p.pk == comp.component.pk %}selected{% endif %}>
+                    {{ p.name }} ({{ p.sku }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td style="padding:6px 4px"><input type="number" name="comp_qty[]" class="form-ctrl comp-qty" value="{{ comp.quantity }}" min="1" style="text-align:center" onchange="recalcRatio()"></td>
+              <td style="padding:6px 4px"><input type="number" name="comp_ratio[]" class="form-ctrl comp-ratio" value="{{ comp.cost_ratio }}" min="0" max="100" step="0.01" style="text-align:center"></td>
+              <td style="padding:6px 4px;text-align:center"><button type="button" onclick="removeCompRow(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem">✕</button></td>
+            </tr>
+            {% endfor %}
+          {% endif %}
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:flex-end;gap:16px;padding:8px 4px 0;font-size:.82rem;color:var(--text-muted)">
+        <span>مجموع النسب: <strong id="ratio-total" style="color:var(--text)">{{ components|length|yesno:'—,0' }}%</strong></span>
+      </div>
+      <div class="form-hint" style="margin-top:4px">مجموع نسب التكلفة لازم = 100%</div>
+    </div>
+
+    <!-- كود الباندل التلقائي -->
+    {% if not product %}
+    <div class="card" style="padding:20px;margin-bottom:16px">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:12px">الباندل المرتبط</div>
+      <div class="form-group">
+        <label class="form-label">كود الباندل (SHA-B…) <span class="req">*</span></label>
+        <input type="text" name="bundle_sku" id="bundle-sku-field" class="form-ctrl {% if errors.bundle_sku %}is-invalid{% endif %}"
+               value="{{ initial.bundle_sku }}" required>
+        {% if errors.bundle_sku %}<div class="form-err">{{ errors.bundle_sku }}</div>{% endif %}
+        <div class="form-hint">باندل من نوع "مرتبط ببرومو باك" هيتولد تلقائيًا بنفس المكوّنات</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div><!-- /main column -->
+
+<!-- ══ SIDEBAR ══ -->
+<div>
+
+  <!-- صورة -->
+  <div class="card" style="padding:16px;margin-bottom:14px;text-align:center">
+    <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">صورة الصنف</div>
+    {% if product and product.image %}
+    <img src="{{ product.image.url }}" id="img-preview" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px">
+    {% else %}
+    <div id="img-preview" style="width:100%;height:120px;background:#f0f4f1;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2rem;margin-bottom:10px;color:#ccc">🖼</div>
+    {% endif %}
+    <input type="file" name="image" id="img-input" accept="image/*" style="display:none" onchange="previewImage(this)">
+    <button type="button" class="btn btn-ghost btn-sm w-100" onclick="document.getElementById('img-input').click()">
+      {% if product and product.image %}تغيير الصورة{% else %}رفع صورة{% endif %}
+    </button>
+  </div>
+
+  <!-- السعر والحالة -->
+  <div class="card" style="padding:16px;margin-bottom:14px">
+    <div class="form-group">
+      <label class="form-label">سعر الجمهور <span class="req">*</span></label>
+      <input type="number" name="retail_price" class="form-ctrl {% if errors.retail_price %}is-invalid{% endif %}"
+             value="{{ initial.retail_price }}"
+             min="0" step="0.01" required>
+      {% if errors.retail_price %}<div class="form-err">{{ errors.retail_price }}</div>{% endif %}
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">الحالة</label>
+      <select name="status" class="form-ctrl">
+        <option value="active" {% if initial.status == 'active' or not initial.status %}selected{% endif %}>نشط</option>
+        <option value="suspended" {% if initial.status == 'suspended' %}selected{% endif %}>موقوف</option>
+      </select>
+    </div>
+  </div>
+
+  {% if product %}
+  <!-- معلومات -->
+  <div class="card" style="padding:16px;margin-bottom:14px">
+    <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">معلومات</div>
+    <div style="font-size:.8rem;color:var(--text-muted);line-height:1.8">
+      <div>النوع: <strong style="color:var(--text)">
+        {% if product.product_type == 'individual' %}فردي
+        {% elif product.product_type == 'promo_pack' %}برومو باك
+        {% else %}فردي برومو{% endif %}
+      </strong></div>
+      <div>الشركة: <strong style="color:var(--text)">{{ product.company.name_ar }}</strong></div>
+      {% if product.created_by %}<div>أنشأه: <strong style="color:var(--text)">{{ product.created_by }}</strong></div>{% endif %}
+      <div>تاريخ الإنشاء: <strong style="color:var(--text)">{{ product.created_at|date:"Y-m-d" }}</strong></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- أزرار -->
+  <div class="card" style="padding:16px">
+    <button type="submit" class="btn btn-primary w-100" style="margin-bottom:8px">
+      {% if product %}حفظ التعديلات{% else %}إضافة الصنف{% endif %}
+    </button>
+    <a href="{% if product %}{% url 'catalog:product_view' product.pk %}{% else %}{% url 'catalog:product_list' %}{% endif %}"
+       class="btn btn-ghost w-100">إلغاء</a>
+  </div>
+
+</div><!-- /sidebar -->
+</div><!-- /grid -->
+
+<!-- hidden input for components JSON -->
+<input type="hidden" name="components_json" id="components-json">
+
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var INDIVIDUAL_PRODUCTS = [
+  {% for p in products_individual %}
+  {id: {{p.pk}}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price }}},
+  {% endfor %}
+];
+
+// ── نوع الصنف ──
+function onTypeChange() {
+  var isPromo = document.getElementById('pt-promo') && document.getElementById('pt-promo').checked;
+  document.getElementById('ptype-individual').style.background = isPromo ? '#f7faf8' : 'var(--accent)';
+  document.getElementById('ptype-individual').style.color = isPromo ? 'var(--text-secondary)' : '#fff';
+  document.getElementById('ptype-promo').style.background = isPromo ? 'var(--accent)' : '#f7faf8';
+  document.getElementById('ptype-promo').style.color = isPromo ? '#fff' : 'var(--text-secondary)';
+  document.getElementById('promo-section').style.display = isPromo ? 'block' : 'none';
+  document.getElementById('type-hint').textContent = isPromo
+    ? 'برومو باك بيتكوّن من أصناف فردية، وبيتولّد باندل تلقائي.'
+    : 'صنف فردي يمكن إضافته كمكوّن في برومو باك أو باندل.';
+}
+
+// ── معاينة الاسم ──
+function updateNamePreview() {
+  var parts = ['name_brand','name_category','name_color','name_details','name_size']
+    .map(function(n){return (document.querySelector('[name="'+n+'"]')||{}).value||'';})
+    .filter(Boolean);
+  document.getElementById('name-preview').textContent = parts.join(' · ');
+}
+document.addEventListener('DOMContentLoaded', updateNamePreview);
+
+// ── SKU توليد ──
+function suggestSku() {
+  var prefix = document.getElementById('sku-prefix').value.trim() || 'SHA';
+  fetch('{% url "catalog:suggest_sku" %}?prefix=' + encodeURIComponent(prefix))
+    .then(r => r.json()).then(d => {
+      if (d.sku) document.getElementById('sku-field').value = d.sku;
+    });
+}
+
+// ── براند + تصنيف inline ──
+function showInlineAdd(type) {
+  document.getElementById('add-' + (type === 'brand' ? 'brand' : 'cat') + '-box').style.display = 'flex';
+}
+function hideInlineAdd(type) {
+  document.getElementById('add-' + (type === 'brand' ? 'brand' : 'cat') + '-box').style.display = 'none';
+}
+
+function submitNewBrand() {
+  var name = document.getElementById('new-brand-name').value.trim();
+  if (!name) return;
+  var fd = new FormData();
+  fd.append('name', name);
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('{% url "catalog:brand_add" %}', {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{
+      if (d.id) {
+        var opt = document.createElement('option');
+        opt.value = d.id; opt.textContent = d.name; opt.selected = true;
+        document.getElementById('brand-select').add(opt);
+        document.getElementById('new-brand-name').value = '';
+        hideInlineAdd('brand');
+      } else { alert(d.error||'خطأ'); }
+    });
+}
+
+function submitNewCategory() {
+  var name = document.getElementById('new-cat-name').value.trim();
+  if (!name) return;
+  var fd = new FormData();
+  fd.append('name', name);
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('{% url "catalog:category_add" %}', {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{
+      if (d.id) {
+        var opt = document.createElement('option');
+        opt.value = d.id; opt.textContent = d.name; opt.selected = true;
+        document.getElementById('cat-select').add(opt);
+        document.getElementById('new-cat-name').value = '';
+        hideInlineAdd('cat');
+      } else { alert(d.error||'خطأ'); }
+    });
+}
+
+// ── صورة ──
+function previewImage(input) {
+  if (input.files && input.files[0]) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var prev = document.getElementById('img-preview');
+      if (prev.tagName === 'DIV') {
+        var img = document.createElement('img');
+        img.id = 'img-preview';
+        img.style.cssText = 'width:100%;max-height:160px;object-fit:cover;border-radius:8px;margin-bottom:10px';
+        prev.parentNode.replaceChild(img, prev);
+      }
+      document.getElementById('img-preview').src = e.target.result;
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+// ── مكوّنات برومو باك ──
+var compRowCount = {{ components|length }};
+
+function addPromoComp() {
+  compRowCount++;
+  var opts = INDIVIDUAL_PRODUCTS.map(function(p){
+    return '<option value="'+p.id+'" data-price="'+p.price+'">'+p.name+' ('+p.sku+')</option>';
+  }).join('');
+  var row = '<tr class="comp-row">' +
+    '<td style="padding:6px 4px"><select name="comp_product[]" class="form-ctrl comp-prod-sel" onchange="recalcRatio()">' +
+    '<option value="">— اختر الصنف —</option>' + opts + '</select></td>' +
+    '<td style="padding:6px 4px"><input type="number" name="comp_qty[]" class="form-ctrl comp-qty" value="1" min="1" style="text-align:center" onchange="recalcRatio()"></td>' +
+    '<td style="padding:6px 4px"><input type="number" name="comp_ratio[]" class="form-ctrl comp-ratio" value="0" min="0" max="100" step="0.01" style="text-align:center"></td>' +
+    '<td style="padding:6px 4px;text-align:center"><button type="button" onclick="removeCompRow(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem">✕</button></td>' +
+    '</tr>';
+  document.getElementById('promo-comps-body').insertAdjacentHTML('beforeend', row);
+}
+
+function removeCompRow(btn) {
+  btn.closest('tr').remove();
+  recalcRatio();
+}
+
+function recalcRatio() {
+  var total = 0;
+  document.querySelectorAll('.comp-ratio').forEach(function(el){ total += parseFloat(el.value)||0; });
+  var el = document.getElementById('ratio-total');
+  if (el) {
+    el.textContent = total.toFixed(2) + '%';
+    el.style.color = Math.abs(total - 100) < 0.01 ? 'var(--success)' : 'var(--danger)';
+  }
+}
+document.addEventListener('DOMContentLoaded', function(){
+  if (document.querySelectorAll('.comp-ratio').length) recalcRatio();
+});
+
+// ── submit: build components JSON ──
+document.getElementById('product-form').addEventListener('submit', function(e) {
+  var promo = document.getElementById('pt-promo');
+  var isPromo = promo ? promo.checked : (document.querySelector('[name="product_type"]') || {}).value === 'promo_pack';
+  if (!isPromo) {
+    document.getElementById('components-json').value = '[]';
+    return;
+  }
+  var rows = document.querySelectorAll('#promo-comps-body tr.comp-row');
+  var comps = [];
+  rows.forEach(function(row) {
+    var sel = row.querySelector('.comp-prod-sel');
+    var qty = row.querySelector('.comp-qty');
+    var ratio = row.querySelector('.comp-ratio');
+    if (sel && sel.value) {
+      comps.push({
+        component_id: parseInt(sel.value),
+        quantity: parseInt(qty ? qty.value : 1) || 1,
+        cost_ratio: parseFloat(ratio ? ratio.value : 0) || 0
+      });
+    }
+  });
+  document.getElementById('components-json').value = JSON.stringify(comps);
+});
+</script>
+{% endblock %}

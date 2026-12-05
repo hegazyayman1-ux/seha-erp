@@ -244,10 +244,15 @@ select.form-ctrl{cursor:pointer}
       <div class="nav-row" onclick="toggleSub('inv')">
         <i class="ico">🏠</i><span class="lbl">المخازن</span><span class="cnt">9</span><span class="arr" id="arr-inv">▼</span>
       </div>
-      <div class="sub-nav" id="sub-inv">
-        <span class="sub-link">لائحة الأصناف</span>
+      <div class="sub-nav {% block nav_inv_open %}{% endblock %}" id="sub-inv">
+        <span class="sub-link">أرصدة المخزون</span>
+        <a href="{% url 'catalog:product_list' %}" class="sub-link {% block nav_catalog %}{% endblock %}">الأصناف والباندلز</a>
         <span class="sub-link">طلبات التجهيز</span>
-        <span class="sub-link">التحويلات</span>
+        <span class="sub-link">حركات المخزون</span>
+        <span class="sub-link">أوامر النقل</span>
+        <span class="sub-link">أوامر التوريد</span>
+        <span class="sub-link">الجرد والتسويات</span>
+        <span class="sub-link">المرتجعات</span>
       </div>
     </div>
 

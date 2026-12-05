@@ -1,0 +1,305 @@
+{% extends "layouts/base.html" %}
+{% block title %}الباندلز — SEHA{% endblock %}
+{% block nav_catalog %}active{% endblock %}
+{% block nav_inv_open %}open{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">المخازن › الأصناف والباندلز</div>
+    <div class="pg-title">الأصناف والباندلز</div>
+  </div>
+</div>
+
+<!-- tabs -->
+<div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px">
+  <a href="{% url 'catalog:product_list' %}"
+     style="padding:9px 22px;font-size:.9rem;font-weight:600;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--text-secondary)">
+    الأصناف
+  </a>
+  <a href="{% url 'catalog:bundle_list' %}"
+     style="padding:9px 22px;font-size:.9rem;font-weight:600;text-decoration:none;border-bottom:2px solid var(--accent);margin-bottom:-2px;color:var(--accent)">
+    الباندلز
+  </a>
+</div>
+
+<!-- actions bar -->
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+  <form method="get" style="display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap">
+    <div class="search-wrap" style="max-width:280px;min-width:160px;flex:1">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="كود الباندل أو الاسم" class="form-ctrl">
+      <span class="search-ico">🔍</span>
+    </div>
+    <select name="company" class="form-ctrl filter-sel">
+      <option value="">كل الشركات</option>
+      {% for c in companies %}<option value="{{ c.pk }}" {% if filters.company == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+    </select>
+    <select name="type" class="form-ctrl filter-sel">
+      <option value="">كل الأنواع</option>
+      <option value="standard" {% if filters.type == 'standard' %}selected{% endif %}>باندل عادي</option>
+      <option value="linked_promo" {% if filters.type == 'linked_promo' %}selected{% endif %}>مرتبط ببرومو باك</option>
+    </select>
+    <select name="status" class="form-ctrl filter-sel">
+      <option value="">الحالة</option>
+      <option value="active" {% if filters.status == 'active' %}selected{% endif %}>نشط</option>
+      <option value="suspended" {% if filters.status == 'suspended' %}selected{% endif %}>موقوف</option>
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">فلترة</button>
+  </form>
+  <div style="display:flex;gap:8px;flex-shrink:0">
+    <a href="{% url 'catalog:bundle_export' %}" class="btn btn-secondary btn-sm">⬇ تصدير Excel</a>
+    <button class="btn btn-primary btn-sm" onclick="document.getElementById('add-bundle-drawer').style.display='flex'">+ باندل جديد</button>
+  </div>
+</div>
+
+<!-- table -->
+<div class="card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th style="width:40px"></th>
+        <th>كود الباندل</th>
+        <th>الاسم</th>
+        <th>النوع</th>
+        <th>عدد المكوّنات</th>
+        <th>السعر</th>
+        <th>الشركة</th>
+        <th>الحالة</th>
+        <th>أفعال</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in bundles %}
+      <tr>
+        <td>
+          {% if b.image %}<img src="{{ b.image.url }}" style="width:32px;height:32px;object-fit:cover;border-radius:6px">
+          {% else %}<div style="width:32px;height:32px;border-radius:6px;background:#f0f4f1;display:flex;align-items:center;justify-content:center;font-size:14px">⊞</div>{% endif %}
+        </td>
+        <td class="fw-500">{{ b.sku }}</td>
+        <td>{{ b.name }}</td>
+        <td>
+          {% if b.bundle_type == 'linked_promo' %}
+            <span class="badge badge-purple"><span class="dot"></span> مرتبط ببرومو باك</span>
+          {% else %}
+            <span class="badge badge-neutral"><span class="dot"></span> باندل عادي</span>
+          {% endif %}
+        </td>
+        <td class="text-muted text-sm">{{ b.bundle_components.count }}</td>
+        <td class="fw-500">{{ b.retail_price|floatformat:2 }} ج.م</td>
+        <td class="text-sm">{{ b.company.name_ar }}</td>
+        <td>
+          {% if b.status == 'active' %}
+            <span class="badge badge-success"><span class="dot"></span> نشط</span>
+          {% else %}
+            <span class="badge badge-danger"><span class="dot"></span> موقوف</span>
+          {% endif %}
+        </td>
+        <td>
+          <div style="display:flex;gap:8px;align-items:center">
+            <a href="{% url 'catalog:bundle_view' b.pk %}" style="color:var(--accent);text-decoration:none;font-size:.82rem">عرض</a>
+            <a href="{% url 'catalog:bundle_edit' b.pk %}" style="color:var(--accent);text-decoration:none;font-size:.82rem">تعديل</a>
+            {% if b.status == 'active' %}
+            <button class="btn-link-danger text-sm" onclick="toggleBundle({{ b.pk }})">إيقاف</button>
+            {% else %}
+            <button class="btn-link-danger text-sm" style="color:var(--success)" onclick="toggleBundle({{ b.pk }})">تفعيل</button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="text-center text-muted" style="padding:40px">لا توجد باندلز</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="note-box">الباندل مالوش رصيد منفصل — المتاح بيتحسب لحظيًا من رصيد مكوّناته الفردية. ولما الباندل يتباع، المكوّنات الفردية بتتخصم.</div>
+</div>
+
+<!-- ══ ADD BUNDLE DRAWER ══ -->
+<div id="add-bundle-drawer" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1000;align-items:flex-start;justify-content:flex-end" onclick="if(event.target===this)this.style.display='none'">
+  <div style="width:420px;max-width:100vw;height:100vh;background:#fff;overflow-y:auto;padding:24px;box-shadow:-4px 0 20px rgba(0,0,0,.12)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+      <div style="font-size:1.1rem;font-weight:700">باندل جديد</div>
+      <button onclick="document.getElementById('add-bundle-drawer').style.display='none'" style="background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--text-muted)">✕</button>
+    </div>
+
+    <form id="bundle-form" onsubmit="submitBundle(event)">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label">النوع <span class="req">*</span></label>
+        <div style="display:flex;gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden">
+          <label style="flex:1;cursor:pointer">
+            <input type="radio" name="bundle_type" value="standard" checked style="display:none" onchange="onBundleTypeChange()">
+            <div class="bundle-type-opt" id="bt-standard" style="padding:9px;text-align:center;font-size:.86rem;font-weight:500;background:var(--accent);color:#fff;transition:all .15s">باندل عادي</div>
+          </label>
+          <label style="flex:1;cursor:pointer">
+            <input type="radio" name="bundle_type" value="linked_promo" style="display:none" onchange="onBundleTypeChange()">
+            <div class="bundle-type-opt" id="bt-linked" style="padding:9px;text-align:center;font-size:.86rem;font-weight:500;background:#f7faf8;color:var(--text-secondary);transition:all .15s">مرتبط ببرومو باك</div>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">كود الباندل (SKU) <span class="req">*</span></label>
+        <input type="text" name="sku" class="form-ctrl" value="{{ suggested_sku }}" required>
+        <div class="form-hint" id="bundle-sku-hint">مقترح: {{ suggested_sku }}</div>
+        <div class="form-err" id="err-bundle-sku" style="display:none"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">الاسم <span class="req">*</span></label>
+        <input type="text" name="name" class="form-ctrl" required>
+        <div class="form-err" id="err-bundle-name" style="display:none"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">الشركة <span class="req">*</span></label>
+        <select name="company" class="form-ctrl" required>
+          <option value="">اختر الشركة</option>
+          {% for c in companies %}<option value="{{ c.pk }}">{{ c.name_ar }}</option>{% endfor %}
+        </select>
+        <div class="form-err" id="err-bundle-company" style="display:none"></div>
+      </div>
+
+      <!-- المكوّنات -->
+      <div style="font-size:.9rem;font-weight:600;margin-bottom:10px;margin-top:4px">المكوّنات</div>
+      <div id="bundle-comps" style="margin-bottom:12px"></div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addBundleComp()" style="margin-bottom:16px">+ إضافة مكوّن</button>
+      <div class="form-err" id="err-bundle-comps" style="display:none"></div>
+
+      <div style="background:#f7faf8;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;font-size:.82rem">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+          <span class="text-muted">المتاح من الباندل</span>
+          <span id="bundle-avail">— (يتحسب من رصيد المكوّنات)</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span class="text-muted">مجموع أسعار المكوّنات</span>
+          <span id="bundle-total">0.00 ج.م</span>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">خصم العرض %</label>
+          <input type="number" name="discount_pct" class="form-ctrl" value="0" min="0" max="100" step="0.01" oninput="calcBundlePrice()">
+        </div>
+        <div class="form-group">
+          <label class="form-label">سعر الجمهور <span class="req">*</span></label>
+          <input type="number" name="retail_price" id="bundle-retail" class="form-ctrl" step="0.01" required>
+          <div class="form-hint">مجموع أسعار المكوّنات</div>
+        </div>
+      </div>
+
+      <div id="err-bundle-general" class="form-err" style="display:none"></div>
+
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button type="button" class="btn btn-ghost w-100" onclick="document.getElementById('add-bundle-drawer').style.display='none'">إلغاء</button>
+        <button type="submit" class="btn btn-primary w-100" id="bundle-submit-btn">حفظ</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// products list for bundle component selection
+var PRODUCTS = [
+  {% for p in products_individual %}
+  {id: {{ p.pk }}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price }}},
+  {% endfor %}
+];
+
+var compCount = 0;
+
+function addBundleComp() {
+  compCount++;
+  var id = 'comp-' + compCount;
+  var html = '<div id="' + id + '" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">' +
+    '<select name="comp_product[]" class="form-ctrl" style="flex:1" onchange="updateBundleTotal()">' +
+    '<option value="">اختر الصنف</option>' +
+    PRODUCTS.map(function(p) { return '<option value="' + p.id + '" data-price="' + p.price + '">' + p.name + ' (' + p.sku + ')</option>'; }).join('') +
+    '</select>' +
+    '<input type="number" name="comp_qty[]" class="form-ctrl" style="width:70px" value="1" min="1" placeholder="كمية" onchange="updateBundleTotal()">' +
+    '<button type="button" onclick="removeComp(\'' + id + '\')" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1.1rem;line-height:1;flex-shrink:0">✕</button>' +
+    '</div>';
+  document.getElementById('bundle-comps').insertAdjacentHTML('beforeend', html);
+}
+
+function removeComp(id) {
+  var el = document.getElementById(id);
+  if (el) { el.remove(); updateBundleTotal(); }
+}
+
+function updateBundleTotal() {
+  var total = 0;
+  document.querySelectorAll('#bundle-comps select[name="comp_product[]"]').forEach(function(sel, i) {
+    var opt = sel.options[sel.selectedIndex];
+    var price = parseFloat(opt ? opt.getAttribute('data-price') : 0) || 0;
+    var qtys = document.querySelectorAll('#bundle-comps input[name="comp_qty[]"]');
+    var qty = qtys[i] ? parseInt(qtys[i].value) || 1 : 1;
+    total += price * qty;
+  });
+  document.getElementById('bundle-total').textContent = total.toFixed(2) + ' ج.م';
+  calcBundlePrice();
+}
+
+function calcBundlePrice() {
+  var totalEl = document.getElementById('bundle-total');
+  var total = parseFloat(totalEl.textContent) || 0;
+  var discInput = document.querySelector('[name="discount_pct"]');
+  var disc = discInput ? parseFloat(discInput.value) || 0 : 0;
+  var final = total * (1 - disc / 100);
+  var retailInput = document.getElementById('bundle-retail');
+  if (retailInput) retailInput.value = final.toFixed(2);
+}
+
+function onBundleTypeChange() {
+  var val = document.querySelector('[name="bundle_type"]:checked').value;
+  document.getElementById('bt-standard').style.background = val === 'standard' ? 'var(--accent)' : '#f7faf8';
+  document.getElementById('bt-standard').style.color = val === 'standard' ? '#fff' : 'var(--text-secondary)';
+  document.getElementById('bt-linked').style.background = val === 'linked_promo' ? 'var(--accent)' : '#f7faf8';
+  document.getElementById('bt-linked').style.color = val === 'linked_promo' ? '#fff' : 'var(--text-secondary)';
+}
+
+function submitBundle(e) {
+  e.preventDefault();
+  var form = document.getElementById('bundle-form');
+  var selects = form.querySelectorAll('[name="comp_product[]"]');
+  var qtys = form.querySelectorAll('[name="comp_qty[]"]');
+  var comps = [];
+  selects.forEach(function(sel, i) {
+    if (sel.value) {
+      comps.push({product_id: parseInt(sel.value), quantity: parseInt(qtys[i].value) || 1});
+    }
+  });
+  var fd = new FormData(form);
+  fd.append('components_json', JSON.stringify(comps));
+  document.getElementById('bundle-submit-btn').disabled = true;
+  document.getElementById('bundle-submit-btn').textContent = 'جاري الحفظ...';
+  fetch('{% url "catalog:bundle_add" %}', {method:'POST', body:fd})
+    .then(r => r.json()).then(d => {
+      if (d.ok) {
+        location.reload();
+      } else {
+        document.getElementById('bundle-submit-btn').disabled = false;
+        document.getElementById('bundle-submit-btn').textContent = 'حفظ';
+        // show errors
+        var allErrors = Object.values(d.errors || {}).join(' — ');
+        document.getElementById('err-bundle-general').textContent = allErrors;
+        document.getElementById('err-bundle-general').style.display = 'block';
+      }
+    }).catch(function() {
+      document.getElementById('bundle-submit-btn').disabled = false;
+      document.getElementById('bundle-submit-btn').textContent = 'حفظ';
+    });
+}
+
+function toggleBundle(pk) {
+  var fd = new FormData();
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('/inventory/products/bundles/' + pk + '/toggle/', {method:'POST', body:fd})
+    .then(r => r.json()).then(d => { if (d.ok) location.reload(); });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,266 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ product.sku }} — SEHA{% endblock %}
+{% block nav_catalog %}active{% endblock %}
+{% block nav_inv_open %}open{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">
+      المخازن › <a href="{% url 'catalog:product_list' %}" style="color:var(--accent);text-decoration:none">الأصناف والباندلز</a>
+      › {{ product.sku }}
+    </div>
+    <div class="pg-title">{{ product.name }}</div>
+  </div>
+  <div style="display:flex;gap:8px">
+    {% if product.product_type != 'individual_promo' %}
+    <a href="{% url 'catalog:product_edit' product.pk %}" class="btn btn-primary btn-sm">تعديل</a>
+    {% endif %}
+    {% if product.status == 'active' %}
+    <button class="btn btn-secondary btn-sm" onclick="openSuspendModal()">إيقاف</button>
+    {% else %}
+    <button class="btn btn-secondary btn-sm" onclick="toggleStatus()">تفعيل</button>
+    {% endif %}
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 260px;gap:20px;align-items:start">
+
+<!-- ══ MAIN ══ -->
+<div>
+  <!-- tabs -->
+  <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px">
+    <button class="view-tab active" data-tab="data" onclick="switchTab('data')">البيانات</button>
+    <button class="view-tab" data-tab="audit" onclick="switchTab('audit')">سجل التعديلات</button>
+    <button class="view-tab" data-tab="moves" onclick="switchTab('moves')">الحركات</button>
+  </div>
+
+  <!-- tab: بيانات -->
+  <div id="tab-data">
+    <div class="card" style="padding:20px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="info-row"><span class="info-label">الكود (SKU)</span><span class="info-val fw-500">{{ product.sku }}</span></div>
+        <div class="info-row"><span class="info-label">الباركود</span><span class="info-val">{{ product.barcode|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">النوع</span><span class="info-val">
+          {% if product.product_type == 'individual' %}<span class="badge badge-success"><span class="dot"></span> فردي</span>
+          {% elif product.product_type == 'promo_pack' %}<span class="badge badge-purple"><span class="dot"></span> برومو باك</span>
+          {% else %}<span class="badge badge-info"><span class="dot"></span> فردي برومو</span>{% endif %}
+        </span></div>
+        <div class="info-row"><span class="info-label">الحالة</span><span class="info-val">
+          {% if product.status == 'active' %}<span class="badge badge-success"><span class="dot"></span> نشط</span>
+          {% else %}<span class="badge badge-danger"><span class="dot"></span> موقوف</span>{% endif %}
+        </span></div>
+        <div class="info-row"><span class="info-label">الشركة</span><span class="info-val">{{ product.company.name_ar }}</span></div>
+        <div class="info-row"><span class="info-label">البراند</span><span class="info-val">{{ product.brand.name|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">القسم</span><span class="info-val">{{ product.department|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">وحدة القياس</span><span class="info-val">{{ product.get_unit_display|default:product.unit }}</span></div>
+        <div class="info-row"><span class="info-label">جهة التصنيع</span><span class="info-val">{{ product.manufacturer|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">موقع الرف</span><span class="info-val">{{ product.shelf_location|default:"—" }}</span></div>
+        <div class="info-row"><span class="info-label">الحد الأدنى</span><span class="info-val">{{ product.min_stock_level }}</span></div>
+        <div class="info-row"><span class="info-label">معرّف Zoho</span><span class="info-val">{{ product.zoho_id|default:"—" }}</span></div>
+      </div>
+      {% if product.categories.exists %}
+      <div class="info-row" style="margin-top:12px">
+        <span class="info-label">التصنيفات</span>
+        <span class="info-val">{% for c in product.categories.all %}{{ c.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</span>
+      </div>
+      {% endif %}
+      {% if product.description %}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+        <div class="info-label" style="margin-bottom:4px">الوصف</div>
+        <div class="text-sm">{{ product.description }}</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- مكوّنات برومو باك -->
+    {% if product.product_type == 'promo_pack' and components %}
+    <div class="card" style="padding:20px;margin-bottom:16px">
+      <div style="font-size:.95rem;font-weight:700;margin-bottom:14px">مكوّنات البرومو باك</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>الصنف الفردي</th>
+            <th>الكود</th>
+            <th style="text-align:center">الكمية</th>
+            <th style="text-align:center">نسبة التكلفة %</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for comp in components %}
+          <tr>
+            <td>{{ comp.component.name }}</td>
+            <td class="text-muted text-sm">{{ comp.component.sku }}</td>
+            <td style="text-align:center">{{ comp.quantity }}</td>
+            <td style="text-align:center">{{ comp.cost_ratio }}%</td>
+          </tr>
+          {% endfor %}
+          <tr style="border-top:2px solid var(--border);font-weight:600">
+            <td colspan="3" style="text-align:left">المجموع</td>
+            <td style="text-align:center">
+              {% with total=0 %}
+              {% for comp in components %}{{ comp.cost_ratio|add:0 }}{% endfor %}
+              {% endwith %}
+              —
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {% if product.promo_pack_bundles.exists %}
+      <div style="margin-top:12px;font-size:.82rem;color:var(--text-muted)">
+        الباندل المرتبط:
+        {% for b in product.promo_pack_bundles.all %}
+        <a href="{% url 'catalog:bundle_view' b.pk %}" style="color:var(--accent)">{{ b.sku }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- إذا كان فردي برومو: بيخبر بالبرومو باك اللي فيه -->
+    {% if product.product_type == 'individual_promo' and product.promo_pack_parent %}
+    <div class="card" style="padding:16px;margin-bottom:16px">
+      <div class="info-label">مكوّن في برومو باك</div>
+      <a href="{% url 'catalog:product_view' product.promo_pack_parent.pk %}" style="color:var(--accent)">
+        {{ product.promo_pack_parent.name }} ({{ product.promo_pack_parent.sku }})
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- tab: سجل التعديلات -->
+  <div id="tab-audit" style="display:none">
+    <div class="card" style="padding:20px">
+      {% if audit_logs %}
+      <table class="data-table">
+        <thead><tr><th>الوقت</th><th>المستخدم</th><th>الحدث</th><th>الحقل</th><th>القيمة القديمة</th><th>الجديدة</th></tr></thead>
+        <tbody>
+          {% for log in audit_logs %}
+          <tr>
+            <td class="text-sm text-muted">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+            <td class="text-sm">{{ log.user }}</td>
+            <td><span class="badge badge-neutral">{{ log.action }}</span></td>
+            <td class="text-sm text-muted">{{ log.field_name|default:"—" }}</td>
+            <td class="text-sm text-muted">{{ log.old_value|default:"—" }}</td>
+            <td class="text-sm">{{ log.new_value|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="text-center text-muted" style="padding:32px">لا توجد تعديلات مسجّلة</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- tab: الحركات -->
+  <div id="tab-moves" style="display:none">
+    <div class="card" style="padding:20px">
+      <div class="text-center text-muted" style="padding:32px">
+        <div style="font-size:1.5rem;margin-bottom:8px">📦</div>
+        الحركات ستظهر هنا بعد بناء موديول المخازن والمبيعات.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SIDEBAR ══ -->
+<div>
+  {% if product.image %}
+  <div class="card" style="padding:12px;margin-bottom:14px;text-align:center">
+    <img src="{{ product.image.url }}" style="width:100%;border-radius:8px;max-height:200px;object-fit:cover">
+  </div>
+  {% endif %}
+
+  <div class="card" style="padding:16px;margin-bottom:14px">
+    <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">الأسعار والتكاليف</div>
+    <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
+      <span class="text-sm text-muted">سعر الجمهور</span>
+      <span class="fw-500">{{ product.retail_price|floatformat:2 }} ج.م</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:6px 0">
+      <span class="text-sm text-muted">التكلفة (من المبيعات)</span>
+      <span class="text-muted text-sm">— (من الوارد)</span>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px;margin-bottom:14px">
+    <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">الأرصدة</div>
+    <div class="text-center text-muted text-sm" style="padding:12px 0">
+      ستظهر بعد ربط موديول المخازن
+    </div>
+  </div>
+
+  <div class="card" style="padding:14px">
+    <div style="font-size:.8rem;color:var(--text-muted);line-height:2">
+      <div>الرقم التسلسلي: <strong>#{{ product.pk }}</strong></div>
+      {% if product.created_by %}<div>أنشأه: <strong>{{ product.created_by }}</strong></div>{% endif %}
+      <div>تاريخ الإنشاء: <strong>{{ product.created_at|date:"Y-m-d" }}</strong></div>
+      {% if product.updated_at %}<div>آخر تعديل: <strong>{{ product.updated_at|date:"Y-m-d" }}</strong></div>{% endif %}
+    </div>
+  </div>
+</div>
+
+</div><!-- /grid -->
+
+<!-- suspend modal -->
+<div id="suspend-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;align-items:center;justify-content:center">
+  <div class="card" style="width:420px;max-width:95vw;padding:24px;position:relative">
+    <button onclick="document.getElementById('suspend-modal').style.display='none'" style="position:absolute;top:14px;left:14px;background:none;border:none;font-size:1.3rem;cursor:pointer">✕</button>
+    <div style="font-size:1.1rem;font-weight:700;margin-bottom:14px">إيقاف الصنف</div>
+    <div class="alert" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;margin-bottom:14px">
+      ⚠ الإيقاف مايمنعش حاجة — الرصيد والحركات تفضل زي ما هي.
+    </div>
+    <div class="form-group">
+      <label class="form-label">سبب الإيقاف <span class="text-muted">(اختياري)</span></label>
+      <input type="text" id="suspend-reason" class="form-ctrl" placeholder="اختياري">
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-ghost" onclick="document.getElementById('suspend-modal').style.display='none'">رجوع</button>
+      <button class="btn btn-danger" onclick="confirmSuspend()">إيقاف</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function switchTab(tab) {
+  ['data','audit','moves'].forEach(function(t){
+    document.getElementById('tab-'+t).style.display = t===tab ? 'block' : 'none';
+    document.querySelectorAll('.view-tab').forEach(function(btn){
+      if (btn.dataset.tab === t) btn.classList.toggle('active', t===tab);
+    });
+  });
+}
+
+function openSuspendModal() {
+  document.getElementById('suspend-reason').value = '';
+  document.getElementById('suspend-modal').style.display = 'flex';
+}
+
+function confirmSuspend() {
+  var reason = document.getElementById('suspend-reason').value;
+  var fd = new FormData();
+  fd.append('reason', reason);
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('{% url "catalog:product_toggle" product.pk %}', {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{ if(d.ok) location.reload(); });
+}
+
+function toggleStatus() {
+  var fd = new FormData();
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fetch('{% url "catalog:product_toggle" product.pk %}', {method:'POST', body:fd})
+    .then(r=>r.json()).then(d=>{ if(d.ok) location.reload(); });
+}
+</script>
+<style>
+.view-tab{background:none;border:none;padding:9px 18px;font-size:.88rem;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--text-secondary);transition:all .15s}
+.view-tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+.info-row{display:flex;flex-direction:column;gap:2px}
+.info-label{font-size:.78rem;color:var(--text-muted);font-weight:500}
+.info-val{font-size:.88rem}
+</style>
+{% endblock %}

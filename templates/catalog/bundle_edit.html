@@ -1,0 +1,229 @@
+{% extends "layouts/base.html" %}
+{% block title %}تعديل باندل — SEHA{% endblock %}
+{% block nav_catalog %}active{% endblock %}
+{% block nav_inv_open %}open{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">
+      المخازن › <a href="{% url 'catalog:bundle_list' %}" style="color:var(--accent);text-decoration:none">الباندلز</a>
+      › <a href="{% url 'catalog:bundle_view' bundle.pk %}" style="color:var(--accent);text-decoration:none">{{ bundle.sku }}</a>
+      › تعديل
+    </div>
+    <div class="pg-title">تعديل الباندل</div>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" id="bundle-edit-form">
+{% csrf_token %}
+<input type="hidden" name="components_json" id="components-json">
+
+<div style="display:grid;grid-template-columns:1fr 260px;gap:20px;align-items:start">
+
+<!-- MAIN -->
+<div>
+  <div class="card" style="padding:20px;margin-bottom:16px">
+    <div style="font-size:.95rem;font-weight:700;margin-bottom:16px">بيانات الباندل</div>
+
+    <!-- SKU (locked) -->
+    <div class="form-group">
+      <label class="form-label">كود الباندل</label>
+      <input type="text" class="form-ctrl" value="{{ bundle.sku }}" disabled style="background:#f7faf8">
+      <div class="form-hint">الكود لا يمكن تغييره</div>
+    </div>
+
+    <!-- Name -->
+    <div class="form-group">
+      <label class="form-label">الاسم <span class="req">*</span></label>
+      <input type="text" name="name" class="form-ctrl {% if errors.name %}is-invalid{% endif %}"
+             value="{{ post.name|default:bundle.name }}" required>
+      {% if errors.name %}<div class="form-err">{{ errors.name }}</div>{% endif %}
+    </div>
+
+    <!-- Company (locked) -->
+    <div class="form-group">
+      <label class="form-label">الشركة</label>
+      <input type="text" class="form-ctrl" value="{{ bundle.company.name_ar }}" disabled style="background:#f7faf8">
+      <div class="form-hint">الشركة لا تتغير بعد الإنشاء</div>
+    </div>
+  </div>
+
+  <!-- مكوّنات الباندل -->
+  {% if bundle.bundle_type == 'standard' %}
+  <div class="card" style="padding:20px;margin-bottom:16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="font-size:.95rem;font-weight:700">المكوّنات</div>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="addBundleComp()">+ مكوّن</button>
+    </div>
+
+    {% if errors.components %}
+    <div class="form-err" style="margin-bottom:12px">
+      {% for e in errors.components %}{{ e }}{% if not forloop.last %} — {% endif %}{% endfor %}
+    </div>
+    {% endif %}
+
+    <table style="width:100%;border-collapse:collapse;font-size:.86rem">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border)">
+          <th style="padding:6px 8px;text-align:right;font-weight:600;color:var(--text-secondary)">الصنف</th>
+          <th style="padding:6px 8px;text-align:center;font-weight:600;color:var(--text-secondary);width:80px">الكمية</th>
+          <th style="width:36px"></th>
+        </tr>
+      </thead>
+      <tbody id="bundle-comps-body">
+        {% for comp in components %}
+        <tr class="comp-row">
+          <td style="padding:6px 4px">
+            <select name="comp_product[]" class="form-ctrl" onchange="calcBundleTotal()">
+              <option value="">— اختر —</option>
+              {% for p in products_individual %}
+              <option value="{{ p.pk }}" data-price="{{ p.retail_price }}"
+                {% if p.pk == comp.product.pk %}selected{% endif %}>
+                {{ p.name }} ({{ p.sku }})
+              </option>
+              {% endfor %}
+            </select>
+          </td>
+          <td style="padding:6px 4px"><input type="number" name="comp_qty[]" class="form-ctrl" value="{{ comp.quantity }}" min="1" style="text-align:center" onchange="calcBundleTotal()"></td>
+          <td style="padding:6px 4px;text-align:center"><button type="button" onclick="this.closest('tr').remove();calcBundleTotal()" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem">✕</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div style="display:flex;justify-content:flex-end;gap:16px;padding:10px 4px 0;font-size:.82rem;color:var(--text-muted)">
+      <span>مجموع أسعار المكوّنات: <strong id="bundle-total">— ج.م</strong></span>
+    </div>
+
+    <div class="form-row" style="margin-top:14px">
+      <div class="form-group">
+        <label class="form-label">خصم %</label>
+        <input type="number" name="discount_pct" class="form-ctrl {% if errors.discount %}is-invalid{% endif %}"
+               value="{{ post.discount_pct|default:bundle.discount_pct }}" min="0" max="100" step="0.01" oninput="calcBundleTotal()">
+      </div>
+      <div class="form-group">
+        <label class="form-label">سعر الجمهور <span class="req">*</span></label>
+        <input type="number" name="retail_price" id="retail-price" class="form-ctrl {% if errors.retail_price %}is-invalid{% endif %}"
+               value="{{ post.retail_price|default:bundle.retail_price }}" min="0" step="0.01" required>
+        {% if errors.retail_price %}<div class="form-err">{{ errors.retail_price }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <!-- linked_promo: read-only components -->
+  <div class="card" style="padding:20px;margin-bottom:16px">
+    <div style="font-size:.95rem;font-weight:700;margin-bottom:14px">المكوّنات (مرتبطة بالبرومو باك)</div>
+    <table class="data-table">
+      <thead><tr><th>الصنف</th><th style="text-align:center">الكمية</th><th>السعر</th></tr></thead>
+      <tbody>
+        {% for comp in components %}
+        <tr>
+          <td>{{ comp.product.name }}</td>
+          <td style="text-align:center">{{ comp.quantity }}</td>
+          <td>{{ comp.product.retail_price|floatformat:2 }} ج.م</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="note-box" style="margin-top:12px">المكوّنات بتتغير تلقائيًا لما تعدّل البرومو باك.</div>
+    <input type="hidden" name="components_json" value="{{ components_json_locked }}">
+    <div class="form-row" style="margin-top:14px">
+      <div class="form-group">
+        <label class="form-label">خصم %</label>
+        <input type="number" name="discount_pct" class="form-ctrl" value="{{ bundle.discount_pct }}" min="0" max="100" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">سعر الجمهور <span class="req">*</span></label>
+        <input type="number" name="retail_price" class="form-ctrl" value="{{ bundle.retail_price }}" min="0" step="0.01" required>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- SIDEBAR -->
+<div>
+  <div class="card" style="padding:16px;margin-bottom:14px">
+    <div class="form-group">
+      <label class="form-label">الحالة</label>
+      <select name="status" class="form-ctrl">
+        <option value="active" {% if post.status == 'active' or bundle.status == 'active' %}selected{% endif %}>نشط</option>
+        <option value="suspended" {% if post.status == 'suspended' or bundle.status == 'suspended' %}selected{% endif %}>موقوف</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card" style="padding:14px;margin-bottom:14px">
+    <div style="font-size:.8rem;color:var(--text-muted);line-height:2">
+      <div>النوع: <strong style="color:var(--text)">
+        {% if bundle.bundle_type == 'linked_promo' %}مرتبط ببرومو باك{% else %}باندل عادي{% endif %}
+      </strong></div>
+      <div>الشركة: <strong>{{ bundle.company.name_ar }}</strong></div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px">
+    <button type="submit" class="btn btn-primary w-100" style="margin-bottom:8px">حفظ التعديلات</button>
+    <a href="{% url 'catalog:bundle_view' bundle.pk %}" class="btn btn-ghost w-100">إلغاء</a>
+  </div>
+</div>
+
+</div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var PRODUCTS = [
+  {% for p in products_individual %}
+  {id: {{p.pk}}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price }}},
+  {% endfor %}
+];
+
+function addBundleComp() {
+  var opts = PRODUCTS.map(function(p){
+    return '<option value="'+p.id+'" data-price="'+p.price+'">'+p.name+' ('+p.sku+')</option>';
+  }).join('');
+  var row = '<tr class="comp-row">' +
+    '<td style="padding:6px 4px"><select name="comp_product[]" class="form-ctrl" onchange="calcBundleTotal()">' +
+    '<option value="">— اختر —</option>' + opts + '</select></td>' +
+    '<td style="padding:6px 4px"><input type="number" name="comp_qty[]" class="form-ctrl" value="1" min="1" style="text-align:center" onchange="calcBundleTotal()"></td>' +
+    '<td style="padding:6px 4px;text-align:center"><button type="button" onclick="this.closest(\'tr\').remove();calcBundleTotal()" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem">✕</button></td>' +
+    '</tr>';
+  document.getElementById('bundle-comps-body').insertAdjacentHTML('beforeend', row);
+}
+
+function calcBundleTotal() {
+  var total = 0;
+  document.querySelectorAll('#bundle-comps-body tr').forEach(function(row) {
+    var sel = row.querySelector('[name="comp_product[]"]');
+    var qty = row.querySelector('[name="comp_qty[]"]');
+    var opt = sel ? sel.options[sel.selectedIndex] : null;
+    var price = opt ? parseFloat(opt.getAttribute('data-price')) || 0 : 0;
+    var q = qty ? parseInt(qty.value) || 1 : 1;
+    total += price * q;
+  });
+  var el = document.getElementById('bundle-total');
+  if (el) el.textContent = total.toFixed(2) + ' ج.م';
+  var disc = parseFloat(document.querySelector('[name="discount_pct"]').value) || 0;
+  var final = total * (1 - disc / 100);
+  document.getElementById('retail-price').value = final.toFixed(2);
+}
+
+document.addEventListener('DOMContentLoaded', calcBundleTotal);
+
+document.getElementById('bundle-edit-form').addEventListener('submit', function(){
+  var rows = document.querySelectorAll('#bundle-comps-body tr.comp-row');
+  var comps = [];
+  rows.forEach(function(row){
+    var sel = row.querySelector('[name="comp_product[]"]');
+    var qty = row.querySelector('[name="comp_qty[]"]');
+    if (sel && sel.value) {
+      comps.push({product_id: parseInt(sel.value), quantity: parseInt(qty ? qty.value : 1)||1});
+    }
+  });
+  document.getElementById('components-json').value = JSON.stringify(comps);
+});
+</script>
+{% endblock %}
