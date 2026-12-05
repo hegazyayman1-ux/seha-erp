@@ -1,0 +1,181 @@
+{% extends "layouts/base.html" %}
+{% block title %}المخازن — SEHA{% endblock %}
+{% block nav_settings %}active{% endblock %}
+{% block nav_settings_open %}open{% endblock %}
+{% block nav_warehouses %}active{% endblock %}
+{% block breadcrumb %}الإعدادات &bull; <span class="cur">المخازن</span>{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">الإعدادات ← المخازن</div>
+    <div class="pg-title">المخازن</div>
+  </div>
+  <div class="pg-actions">
+    <select class="form-ctrl" style="max-width:150px;font-size:.82rem" onchange="this.form && this.form.submit()">
+      <option value="">الشركة: الكل</option>
+      {% for c in companies %}<option value="{{ c.pk }}">{{ c.name_ar }}</option>{% endfor %}
+    </select>
+    <button type="button" class="btn btn-ghost btn-sm">تصدير</button>
+    <a href="{% url 'settings:warehouse_add' %}" class="btn btn-primary btn-sm">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      إضافة مخزن
+    </a>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:{% if show_form %}340px 1fr{% else %}1fr{% endif %};gap:16px;align-items:start">
+
+  {% if show_form %}
+  <!-- FORM PANEL -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">{% if editing %}تعديل مخزن{% else %}مخزن جديد{% endif %}</span>
+      <a href="{% url 'settings:warehouses' %}" class="btn btn-icon">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </a>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{% if editing %}{% url 'settings:warehouse_edit' obj.pk %}{% else %}{% url 'settings:warehouse_add' %}{% endif %}">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">اسم المخزن <span class="req">*</span></label>
+          <input type="text" name="name" class="form-ctrl {% if errors.name %}err{% endif %}"
+            value="{{ init_name }}" placeholder="مثال: المخزن الرئيسي">
+          {% if errors.name %}<div class="form-err">{{ errors.name }}</div>{% endif %}
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">الكود <span class="req">*</span></label>
+            <input type="text" name="code" class="form-ctrl {% if errors.code %}err{% endif %}"
+              value="{{ init_code }}" placeholder="WH01" maxlength="20" style="text-transform:uppercase" dir="ltr">
+            {% if errors.code %}<div class="form-err">{{ errors.code }}</div>{% endif %}
+          </div>
+          <div class="form-group">
+            <label class="form-label">الشركة <span class="req">*</span></label>
+            <select name="company_id" class="form-ctrl {% if errors.company_id %}err{% endif %}">
+              <option value="">اختار شركة</option>
+              {% for c in companies %}
+              <option value="{{ c.pk }}" {% if init_company_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>
+              {% endfor %}
+            </select>
+            {% if errors.company_id %}<div class="form-err">{{ errors.company_id }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">العنوان</label>
+          <input type="text" name="address" class="form-ctrl" value="{{ init_address }}" placeholder="عنوان المخزن">
+        </div>
+        <div class="form-group">
+          <label class="form-label">المسؤول</label>
+          <select name="manager_id" class="form-ctrl">
+            <option value="">من غير مسؤول</option>
+            {% for u in managers %}
+            <option value="{{ u.pk }}" {% if init_manager_id == u.pk|stringformat:'s' %}selected{% endif %}>{{ u.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Flex Warehouse toggle -->
+        <div class="form-group" style="padding:12px;border:1px solid var(--border);border-radius:8px;background:#fafcfb">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:0">
+            <input type="checkbox" name="is_flex" id="is-flex-cb"
+              {% if init_is_prep_area %}checked{% endif %}
+              style="width:16px;height:16px;accent-color:var(--accent)"
+              onchange="toggleFlex(this)">
+            <div>
+              <div style="font-size:.86rem;font-weight:600">مخزن فليكس (مربوط بقناة)</div>
+              <div style="font-size:.74rem;color:var(--text-secondary)">الطلبات اللي جاي من القناة دي بيتخصم من المخزن ده</div>
+            </div>
+          </label>
+          <div id="flex-channel-wrap" style="margin-top:10px;{% if not init_is_prep_area %}display:none{% endif %}">
+            <label class="form-label">القناة <span class="req">*</span></label>
+            <select name="platform_id" class="form-ctrl">
+              <option value="">اختار قناة</option>
+              {% for p in platforms %}
+              <option value="{{ p.pk }}" {% if init_platform_id == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-hint">القنوات جاية من الطلبات، والقناة المربوطة بمخزن تاني مابينينيش في اللستة</div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:12px">
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
+            <input type="checkbox" name="is_prep_area"
+              {% if init_is_prep_area %}checked{% endif %}
+              style="width:16px;height:16px;accent-color:var(--accent)">
+            <div>
+              <div style="font-size:.86rem;font-weight:600">مساحة التحضير</div>
+              <div style="font-size:.74rem;color:var(--text-secondary)">واحدة للنظام كله. كل طلب لازم يعدّي عليها قبل الشحن.</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">الحد الأدنى العام</label>
+          <input type="number" name="min_stock_default" class="form-ctrl" min="0"
+            value="{{ init_min_stock }}" placeholder="للأصناف اللي مالهاش حد أدنى خاص">
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <a href="{% url 'settings:warehouses' %}" class="btn btn-ghost w-100">إلغاء</a>
+          <button type="submit" class="btn btn-primary w-100">{% if editing %}حفظ{% else %}حفظ{% endif %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- TABLE -->
+  <div class="card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>المخزن</th>
+          <th>الكود</th>
+          <th>الشركة</th>
+          <th>مربوط بقناة</th>
+          <th>الأصناف</th>
+          <th>قيمة المخزون</th>
+          <th>الحالة</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for w in warehouses %}
+        <tr>
+          <td>
+            <div class="fw-500">{{ w.name }}</div>
+            {% if w.is_prep_area %}<span class="badge badge-warning" style="font-size:.68rem">مساحة تحضير</span>{% endif %}
+          </td>
+          <td><span class="badge badge-info">{{ w.code|default:"—" }}</span></td>
+          <td class="text-sm text-muted">{{ w.company.name_ar }}</td>
+          <td class="text-sm">{% if w.platform %}{{ w.platform.name }}{% else %}<span style="color:var(--text-muted)">—</span>{% endif %}</td>
+          <td class="text-sm text-muted">—</td>
+          <td class="text-sm text-muted">— ج.م</td>
+          <td>
+            {% if w.is_active %}<span class="badge badge-success"><span class="dot"></span>نشط</span>
+            {% else %}<span class="badge badge-danger"><span class="dot"></span>موقوف</span>{% endif %}
+          </td>
+          <td>
+            <a href="{% url 'settings:warehouse_edit' w.pk %}" class="btn btn-icon" title="تعديل">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-muted)">لا يوجد مخازن بعد</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="note-box">مفيش أنواع مخازن. أي مخزن يحوّل لأي مخزن في نفس الشركة، واللي يتبعها، وهل هو مربوط بقناة.</div>
+  </div>
+</div>
+
+<script>
+function toggleFlex(cb) {
+  document.getElementById('flex-channel-wrap').style.display = cb.checked ? 'block' : 'none';
+}
+</script>
+{% endblock %}

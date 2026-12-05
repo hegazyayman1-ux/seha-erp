@@ -1,0 +1,364 @@
+{% extends "layouts/base.html" %}
+{% block title %}المستخدمون والصلاحيات — SEHA{% endblock %}
+{% block nav_settings %}active{% endblock %}
+{% block nav_settings_open %}open{% endblock %}
+{% block nav_users %}active{% endblock %}
+{% block breadcrumb %}الإعدادات &bull; <span class="cur">المستخدمين والصلاحيات</span>{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">الإعدادات ← المستخدمين والصلاحيات</div>
+    <div class="pg-title">المستخدمين والصلاحيات</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <a href="{% url 'settings:users' %}" class="tab-lnk {% if section == 'users' %}active{% endif %}">المستخدمين</a>
+  <a href="{% url 'settings:roles' %}" class="tab-lnk {% if section == 'roles' %}active{% endif %}">الأدوار</a>
+</div>
+
+<div class="card">
+  <!-- Filters bar -->
+  <div style="padding:12px 16px;border-bottom:1px solid var(--border)">
+    <form method="get" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden">
+      <div style="position:relative;flex:1;min-width:140px;max-width:280px">
+        <span style="position:absolute;top:50%;transform:translateY(-50%);right:10px;color:var(--text-muted);pointer-events:none">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input type="text" name="search" placeholder="بالاسم أو الإيميل" value="{{ request.GET.search }}"
+          style="width:100%;padding:6px 30px 6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;box-sizing:border-box">
+      </div>
+      <select name="role_id"
+        style="flex-shrink:0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;width:auto">
+        <option value="">كل الأدوار</option>
+        {% for r in roles %}<option value="{{ r.pk }}" {% if request.GET.role_id == r.pk|stringformat:'s' %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+      </select>
+      <select name="company_id"
+        style="flex-shrink:0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;width:auto">
+        <option value="">نطاق الشركة</option>
+        {% for c in companies %}<option value="{{ c.pk }}" {% if request.GET.company_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+      </select>
+      <select name="status"
+        style="flex-shrink:0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;width:auto">
+        <option value="">الحالة</option>
+        <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>نشط</option>
+        <option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>موقوف</option>
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm" style="flex-shrink:0;white-space:nowrap">بحث</button>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-shrink:0">
+        <button type="button" class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="openImport()">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          استيراد
+        </button>
+        <a href="{% url 'settings:users_export' %}?{{ request.GET.urlencode }}" class="btn btn-ghost btn-sm" style="white-space:nowrap">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          تصدير
+        </a>
+        <a href="{% url 'settings:user_add' %}" class="btn btn-primary btn-sm" style="white-space:nowrap">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          إضافة مستخدم
+        </a>
+      </div>
+    </form>
+  </div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>الاسم</th>
+        <th>الإيميل</th>
+        <th>الدور</th>
+        <th>نطاق الشركة</th>
+        <th>الموديولات</th>
+        <th>الحالة</th>
+        <th>آخر دخول</th>
+        <th style="text-align:center">إجراءات</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td class="fw-500">{{ u.full_name }}</td>
+        <td class="text-muted text-sm" dir="ltr">{{ u.email }}</td>
+        <td>{% if u.role %}<span class="badge badge-neutral">{{ u.role.name }}</span>{% else %}-{% endif %}</td>
+        <td class="text-sm">{% if u.company_scope %}{{ u.company_scope.name_ar }}{% else %}<span style="color:var(--text-muted)">كل الشركات</span>{% endif %}</td>
+        <td class="text-sm text-muted">{{ u.module_summary|default:"-" }}</td>
+        <td>
+          {% if u.is_active %}
+          <span class="badge badge-success"><span class="dot"></span>نشط</span>
+          {% else %}
+          <span class="badge badge-danger"><span class="dot"></span>موقوف</span>
+          {% endif %}
+        </td>
+        <td class="text-sm text-muted">{{ u.last_login|date:"Y/m/d H:i"|default:"-" }}</td>
+        <td style="text-align:center;white-space:nowrap">
+          <a href="{% url 'settings:user_edit' u.pk %}" class="btn btn-icon" title="تعديل">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          </a>
+          <button class="btn btn-icon" title="ريست باسورد" style="color:var(--warning)" onclick="resetPw({{ u.pk }}, '{{ u.full_name|escapejs }}', '{{ u.email|escapejs }}')">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+          <button class="btn btn-icon toggle-active-btn" title="{% if u.is_active %}توقيف{% else %}تنشيط{% endif %}"
+            style="color:{% if u.is_active %}var(--danger){% else %}var(--success){% endif %}"
+            data-pk="{{ u.pk }}" data-active="{{ u.is_active|yesno:'true,false' }}"
+            onclick="toggleActive({{ u.pk }}, this)">
+            {% if u.is_active %}
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+            {% else %}
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            {% endif %}
+          </button>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-muted)">لا يوجد مستخدمين</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if users %}
+  <div class="pagi">
+    <span>{{ users|length }} مستخدم &bull; {{ users_active_count|default:0 }} نشط &bull; {{ users_inactive_count|default:0 }} موقوف</span>
+    <div class="pagi-btns">
+      <button class="pg-btn">›</button>
+      <button class="pg-btn active">1</button>
+      <button class="pg-btn">‹</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="note-box">مفيش زرار حذف. المستخدم اللي مابقاش شغال بيتوقف، علشان بياناته مربوطة بالمستندات والقيود اللي عملها. وأي تعديل في الصلاحيات بيتسجل في سجل التعديلات.</div>
+</div>
+
+<!-- ===== MODAL: Reset Password ===== -->
+<div id="modal-reset" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;width:420px;max-width:95vw;padding:28px 28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.2)">
+    <div style="font-size:1.05rem;font-weight:700;margin-bottom:6px">ريست باسورد</div>
+    <div id="reset-name" style="font-size:.88rem;color:var(--text-secondary);margin-bottom:20px"></div>
+    <div style="background:#f7faf8;border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px">
+      <div style="font-size:.75rem;color:var(--text-secondary);margin-bottom:6px">الباسورد الجديد (للمرة الواحدة — حفظه قبل الإغلاق)</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <code id="reset-pass" style="font-size:1.1rem;font-weight:700;color:#0f2318;letter-spacing:.05em;flex:1;direction:ltr;user-select:all"></code>
+        <button onclick="copyPass()" class="btn btn-secondary btn-sm" style="flex-shrink:0">نسخ</button>
+      </div>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:20px">الموظف هيتم إجباره على تغيير الباسورد في أول دخول. الحساب المقفل بيتفك تلقائيًا.</div>
+    <div style="display:flex;gap:10px;justify-content:flex-start">
+      <button onclick="printCard()" class="btn btn-secondary">
+        <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-left:5px"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        تحميل بطاقة الدخول
+      </button>
+      <button onclick="closeReset()" class="btn btn-primary">تمام، تم التسليم</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Import ===== -->
+<div id="modal-import" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;width:520px;max-width:95vw;padding:28px 28px 24px;box-shadow:0 20px 60px rgba(0,0,0,.2)">
+    <div style="font-size:1.05rem;font-weight:700;margin-bottom:4px">استيراد مستخدمين من Excel</div>
+    <div style="font-size:.82rem;color:var(--text-secondary);margin-bottom:20px">
+      الملف xlsx أو csv. الأعمدة المطلوبة: <code>الاسم الكامل</code> و<code>الإيميل</code>.<br>
+      الاختيارية: الموبايل، الوظيفة، الدور، الشركة.
+    </div>
+
+    <div id="import-upload-area">
+      <label style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px;border:2px dashed var(--border);border-radius:10px;cursor:pointer;transition:border-color .15s" id="drop-zone">
+        <svg width="36" height="36" fill="none" stroke="var(--text-muted)" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span style="font-size:.88rem;color:var(--text-secondary)">اسحب الملف هنا أو <span style="color:var(--accent);text-decoration:underline">اختار ملف</span></span>
+        <input type="file" id="import-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="onFileChosen(this)">
+      </label>
+      <div id="file-name" style="font-size:.82rem;color:var(--text-secondary);margin-top:8px;text-align:center"></div>
+    </div>
+
+    <div id="import-result" style="display:none">
+      <div id="import-summary" style="margin-bottom:12px"></div>
+      <div id="import-passwords" style="max-height:220px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;font-size:.8rem"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:space-between">
+      <button onclick="closeImport()" class="btn btn-ghost btn-sm">إغلاق</button>
+      <div style="display:flex;gap:8px">
+        <button id="btn-copy-all" onclick="copyAllPasswords()" class="btn btn-secondary btn-sm" style="display:none">نسخ كل الباسوردات</button>
+        <button id="btn-do-import" onclick="doImport()" class="btn btn-primary btn-sm">استيراد</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CSRF = '{{ csrf_token }}';
+
+// ── Toggle Active ──
+function toggleActive(pk, btn) {
+  fetch('/settings/users/' + pk + '/toggle/', {
+    method: 'POST', headers: {'X-CSRFToken': CSRF},
+  }).then(r => r.json()).then(() => location.reload());
+}
+
+// ── Reset Password ──
+let _resetEmail = '';
+function resetPw(pk, name, email) {
+  if (!confirm('هتعمل ريست للباسورد بتاع ' + name + '؟\nالباسورد الجديد هيبان مرة واحدة بس.')) return;
+  fetch('/settings/users/' + pk + '/reset-pass/', {
+    method: 'POST', headers: {'X-CSRFToken': CSRF},
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data.ok) { alert('حصل خطأ'); return; }
+    _resetEmail = email || '';
+    document.getElementById('reset-name').textContent = 'الباسورد الجديد لـ ' + data.name;
+    document.getElementById('reset-pass').textContent = data.password;
+    document.getElementById('modal-reset').style.display = 'flex';
+  });
+}
+function copyPass() {
+  const p = document.getElementById('reset-pass').textContent;
+  navigator.clipboard.writeText(p).then(() => alert('تم النسخ ✓'));
+}
+function closeReset() {
+  document.getElementById('modal-reset').style.display = 'none';
+}
+function printCard() {
+  const name  = document.getElementById('reset-name').textContent.replace('الباسورد الجديد لـ ', '').trim();
+  const pass  = document.getElementById('reset-pass').textContent.trim();
+  const email = _resetEmail || '';
+  const url   = window.location.origin + '/login/';
+  const date  = new Date().toLocaleDateString('ar-EG', {year:'numeric', month:'long', day:'numeric'});
+  const html  = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
+<title>بطاقة دخول — ${name}</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',Tahoma,sans-serif;background:#f4f8f5;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:30px}
+  .card{background:#fff;border-radius:16px;width:360px;box-shadow:0 4px 24px rgba(0,0,0,.12);overflow:hidden;border:1px solid #d8ead0}
+  .header{background:linear-gradient(135deg,#0f2318,#1a7a3f);padding:22px 24px;color:#fff;text-align:center}
+  .header .logo{font-size:2rem;font-weight:900;letter-spacing:1px;margin-bottom:4px}
+  .header .sub{font-size:.78rem;opacity:.8}
+  .body{padding:24px}
+  .label{font-size:.72rem;color:#6a9270;font-weight:600;margin-bottom:3px;margin-top:14px}
+  .value{font-size:.95rem;color:#0f2318;font-weight:600}
+  .pass-box{background:#f0f8f2;border:1.5px dashed #1a7a3f;border-radius:8px;padding:12px 16px;margin-top:14px;text-align:center}
+  .pass-label{font-size:.72rem;color:#6a9270;margin-bottom:4px}
+  .pass-val{font-size:1.3rem;font-weight:900;color:#0f2318;letter-spacing:.12em;direction:ltr}
+  .warn{background:#fef9ec;border:1px solid #f5d47a;border-radius:7px;padding:9px 12px;margin-top:14px;font-size:.74rem;color:#7a5a0a;text-align:center}
+  .footer{background:#f7faf8;padding:12px 24px;border-top:1px solid #e8f0ea;font-size:.72rem;color:#6a9270;display:flex;justify-content:space-between}
+  .url{direction:ltr;text-align:left}
+  @media print{body{background:#fff;padding:0} .card{box-shadow:none;border-radius:0;width:100%}}
+</style></head><body>
+<div class="card">
+  <div class="header">
+    <div class="logo">SEHA</div>
+    <div class="sub">بيانات تسجيل الدخول</div>
+  </div>
+  <div class="body">
+    <div class="label">الاسم</div>
+    <div class="value">${name}</div>
+    <div class="label">البريد الإلكتروني</div>
+    <div class="value" style="direction:ltr;text-align:right">${email}</div>
+    <div class="pass-box">
+      <div class="pass-label">كلمة المرور المؤقتة</div>
+      <div class="pass-val">${pass}</div>
+    </div>
+    <div class="warn">⚠️ هذه كلمة مرور مؤقتة — ستُطلب منك تغييرها فور تسجيل الدخول</div>
+  </div>
+  <div class="footer">
+    <span>${date}</span>
+    <span class="url">${url}</span>
+  </div>
+</div>
+<script>window.onload=()=>window.print();<\/script>
+</body></html>`;
+  const blob    = new Blob([html], {type: 'text/html;charset=utf-8'});
+  const blobUrl = URL.createObjectURL(blob);
+  const a       = document.createElement('a');
+  a.href        = blobUrl;
+  a.download    = 'بطاقة_دخول_' + name.replace(/\s+/g, '_') + '.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(blobUrl);
+}
+
+// ── Import ──
+let importedData = [];
+function openImport() {
+  document.getElementById('modal-import').style.display = 'flex';
+  document.getElementById('import-result').style.display = 'none';
+  document.getElementById('import-upload-area').style.display = 'block';
+  document.getElementById('file-name').textContent = '';
+  document.getElementById('import-file').value = '';
+  document.getElementById('btn-copy-all').style.display = 'none';
+  document.getElementById('btn-do-import').style.display = '';
+  importedData = [];
+}
+function closeImport() {
+  document.getElementById('modal-import').style.display = 'none';
+  if (importedData.length) location.reload();
+}
+function onFileChosen(inp) {
+  document.getElementById('file-name').textContent = inp.files[0] ? inp.files[0].name : '';
+  document.getElementById('drop-zone').style.borderColor = inp.files[0] ? 'var(--accent)' : 'var(--border)';
+}
+// Drop zone
+document.addEventListener('DOMContentLoaded', function() {
+  const dz = document.getElementById('drop-zone');
+  if (!dz) return;
+  dz.addEventListener('click', () => document.getElementById('import-file').click());
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = 'var(--accent)'; });
+  dz.addEventListener('dragleave', () => dz.style.borderColor = 'var(--border)');
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) { document.getElementById('import-file').files = e.dataTransfer.files; onFileChosen(document.getElementById('import-file')); }
+  });
+});
+
+function doImport() {
+  const inp = document.getElementById('import-file');
+  if (!inp.files.length) { alert('اختار ملف أولاً'); return; }
+  const btn = document.getElementById('btn-do-import');
+  btn.disabled = true; btn.textContent = 'جاري الاستيراد...';
+  const fd = new FormData();
+  fd.append('file', inp.files[0]);
+  fetch('/settings/users/import/', {
+    method: 'POST', headers: {'X-CSRFToken': CSRF}, body: fd,
+  })
+  .then(r => r.json())
+  .then(data => {
+    btn.disabled = false; btn.style.display = 'none';
+    if (!data.ok) { alert(data.error || 'خطأ'); return; }
+    importedData = data.created;
+    document.getElementById('import-upload-area').style.display = 'none';
+    document.getElementById('import-result').style.display = 'block';
+    // Summary
+    let html = '';
+    if (data.created.length)  html += `<div style="color:#1a7a3f;font-weight:600;margin-bottom:4px">✓ تم إضافة ${data.created.length} مستخدم</div>`;
+    if (data.skipped.length)  html += `<div style="color:var(--text-secondary);margin-bottom:4px">تخطي ${data.skipped.length} (موجودين مسبقاً)</div>`;
+    if (data.errors.length)   html += `<div style="color:var(--danger);margin-bottom:4px">أخطاء: ${data.errors.join(' | ')}</div>`;
+    document.getElementById('import-summary').innerHTML = html;
+    // Passwords table
+    if (data.created.length) {
+      let tbl = '<table style="width:100%;border-collapse:collapse">';
+      tbl += '<tr style="background:#f7faf8"><th style="padding:8px 12px;text-align:right;font-size:.8rem">الاسم</th><th style="padding:8px 12px;text-align:right;font-size:.8rem">الإيميل</th><th style="padding:8px 12px;text-align:right;font-size:.8rem">الباسورد المؤقت</th></tr>';
+      data.created.forEach(u => {
+        tbl += `<tr style="border-top:1px solid #eee"><td style="padding:7px 12px;font-size:.79rem">${u.name}</td><td style="padding:7px 12px;font-size:.79rem;direction:ltr">${u.email}</td><td style="padding:7px 12px;font-size:.79rem;font-weight:700;direction:ltr;color:#0f2318">${u.password}</td></tr>`;
+      });
+      tbl += '</table>';
+      document.getElementById('import-passwords').innerHTML = tbl;
+      document.getElementById('btn-copy-all').style.display = '';
+    }
+  })
+  .catch(() => { btn.disabled = false; alert('خطأ في الاتصال'); });
+}
+
+function copyAllPasswords() {
+  const lines = importedData.map(u => `${u.name}\t${u.email}\t${u.password}`).join('\n');
+  navigator.clipboard.writeText('الاسم\tالإيميل\tالباسورد\n' + lines)
+    .then(() => alert('تم نسخ كل الباسوردات ✓'));
+}
+</script>
+{% endblock %}

@@ -1,0 +1,190 @@
+{% extends "layouts/base.html" %}
+{% block title %}الشركات — SEHA{% endblock %}
+{% block nav_settings %}active{% endblock %}
+{% block nav_settings_open %}open{% endblock %}
+{% block nav_companies %}active{% endblock %}
+{% block breadcrumb %}الإعدادات &bull; <span class="cur">الشركات</span>{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">الإعدادات ← الشركات</div>
+    <div class="pg-title">الشركات</div>
+  </div>
+  <div class="pg-actions">
+    <button type="button" class="btn btn-ghost btn-sm">استيراد</button>
+    <button type="button" class="btn btn-ghost btn-sm">تصدير</button>
+    <a href="{% url 'settings:company_add' %}" class="btn btn-primary btn-sm">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      إضافة شركة
+    </a>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:{% if show_form %}360px 1fr{% else %}1fr{% endif %};gap:16px;align-items:start">
+
+  {% if show_form %}
+  <!-- FORM PANEL (LEFT) -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">{% if editing %}تعديل شركة{% else %}شركة جديدة{% endif %}</span>
+      <a href="{% url 'settings:companies' %}" class="btn btn-icon" title="إغلاق">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </a>
+    </div>
+    <div class="card-body">
+      <form method="post" action="{% if editing %}{% url 'settings:company_edit' obj.pk %}{% else %}{% url 'settings:company_add' %}{% endif %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-group">
+          <label class="form-label">اسم الشركة <span class="req">*</span></label>
+          <input type="text" name="name_ar" class="form-ctrl {% if errors.name_ar %}err{% endif %}"
+            value="{{ init_name_ar }}" placeholder="الاسم بالعربي">
+          {% if errors.name_ar %}<div class="form-err">{{ errors.name_ar }}</div>{% endif %}
+        </div>
+        <div class="form-group">
+          <label class="form-label">الاسم القانوني</label>
+          <input type="text" name="legal_name" class="form-ctrl"
+            value="{{ init_legal_name }}" placeholder="اللي بيطلع على الفواتير">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">الكود <span class="req">*</span></label>
+            <input type="text" name="code" class="form-ctrl {% if errors.code %}err{% endif %}"
+              value="{{ init_code }}" placeholder="2 الى 6 حروف إنجليزي" maxlength="6" style="text-transform:uppercase" dir="ltr">
+            {% if errors.code %}<div class="form-err">{{ errors.code }}</div>{% endif %}
+            <div class="form-hint">يطلع في أرقام المستندات، ومابيتعدّلش بعد أول مستند</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">الاسم الإنجليزي <span class="req">*</span></label>
+            <input type="text" name="name_en" class="form-ctrl {% if errors.name_en %}err{% endif %}"
+              value="{{ init_name_en }}" placeholder="English name" dir="ltr">
+            {% if errors.name_en %}<div class="form-err">{{ errors.name_en }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">النوع <span class="req">*</span></label>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
+            <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;transition:border-color .13s" id="type-inv-wrap">
+              <input type="radio" name="company_type" value="inventory" id="type-inv"
+                {% if init_has_inventory %}checked{% endif %}
+                onchange="syncTypeStyle()" style="width:16px;height:16px;accent-color:var(--accent);margin-top:2px">
+              <div>
+                <div style="font-size:.86rem;font-weight:600">بحسابات ومخزن</div>
+                <div style="font-size:.74rem;color:var(--text-secondary)">يتبيع منتجات، وليها مخازن وأرصدة</div>
+              </div>
+            </label>
+            <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;transition:border-color .13s" id="type-acc-wrap">
+              <input type="radio" name="company_type" value="accounting" id="type-acc"
+                {% if not init_has_inventory %}checked{% endif %}
+                onchange="syncTypeStyle()" style="width:16px;height:16px;accent-color:var(--accent);margin-top:2px">
+              <div>
+                <div style="font-size:.86rem;font-weight:600">بحسابات بس</div>
+                <div style="font-size:.74rem;color:var(--text-secondary)">شركة خدمات، مبيعاتها فاتورة خدمة من غير مخزون</div>
+              </div>
+            </label>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">العملة</label>
+            <select name="currency" class="form-ctrl">
+              <option value="EGP">ج.م (جنيه مصري)</option>
+              <option value="USD">$ (دولار)</option>
+              <option value="SAR">ر.س (ريال)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">بداية السنة المالية</label>
+            <select name="fiscal_year_start" class="form-ctrl">
+              {% for m,n in months %}
+              <option value="{{ m }}" {% if init_fiscal_year_start == m %}selected{% endif %}>{{ n }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">السجل التجاري</label>
+            <input type="text" name="commercial_register" class="form-ctrl" value="{{ init_commercial_register }}" dir="ltr">
+          </div>
+          <div class="form-group">
+            <label class="form-label">الرقم الضريبي</label>
+            <input type="text" name="tax_number" class="form-ctrl" value="{{ init_tax_number }}" dir="ltr">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">اللوجو</label>
+          <input type="file" name="logo" class="form-ctrl" accept=".png,.svg,.jpg,.jpeg" style="font-size:.8rem;padding:6px">
+          <div class="form-hint">PNG أو SVG &bull; ارفع ملف</div>
+        </div>
+        {% if not editing %}
+        <div class="form-info" style="margin-top:4px">
+          <strong>أول ما تحفظ، النظام بيعمل لوحده:</strong><br>
+          شجرة حسابات مستقلة من القالب &bull; سلسلة أرقام مستندات بكود الشركة تبدأ من 1 &bull; الشركة بتبان في الشريط وق فلتر كل الصفحات
+        </div>
+        {% endif %}
+        <div style="display:flex;gap:10px;margin-top:16px">
+          <a href="{% url 'settings:companies' %}" class="btn btn-ghost w-100">إلغاء</a>
+          <button type="submit" class="btn btn-primary w-100">{% if editing %}حفظ{% else %}حفظ{% endif %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- TABLE -->
+  <div class="card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>الشركة</th>
+          <th>الكود</th>
+          <th>النوع</th>
+          <th>المخازن</th>
+          <th>المستخدمين</th>
+          <th>الحالة</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in companies %}
+        <tr>
+          <td>
+            <div class="fw-500">{{ c.name_ar }}</div>
+            <div class="text-sm text-muted" dir="ltr">{{ c.name_en }}</div>
+          </td>
+          <td><span class="badge badge-info">{{ c.code }}</span></td>
+          <td class="text-sm">{% if c.has_inventory %}بحسابات ومخزن{% else %}بحسابات بس{% endif %}</td>
+          <td class="text-sm text-muted">{{ c.warehouse_count|default:"—" }}</td>
+          <td class="text-sm text-muted">{{ c.user_count|default:"—" }}</td>
+          <td>
+            {% if c.is_active %}<span class="badge badge-success"><span class="dot"></span>نشطة</span>
+            {% else %}<span class="badge badge-danger"><span class="dot"></span>موقوفة</span>{% endif %}
+          </td>
+          <td>
+            <a href="{% url 'settings:company_edit' c.pk %}" class="btn btn-icon" title="تعديل">
+              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">لا يوجد شركات بعد</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="note-box">مفيش حذف. الشركة بتتوقف بس، ومابيتوقفش شغال عليها. والكود مابيتغيرش بعد أول مستند أو مستندات.</div>
+  </div>
+</div>
+
+<script>
+function syncTypeStyle() {
+  var invEl = document.getElementById('type-inv');
+  if (!invEl) return;
+  var invChecked = invEl.checked;
+  document.getElementById('type-inv-wrap').style.borderColor = invChecked ? 'var(--accent)' : 'var(--border)';
+  document.getElementById('type-acc-wrap').style.borderColor = !invChecked ? 'var(--accent)' : 'var(--border)';
+}
+document.addEventListener('DOMContentLoaded', syncTypeStyle);
+document.querySelectorAll('input[name=company_type]').forEach(function(r){r.addEventListener('change',syncTypeStyle)});
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "layouts/base.html" %}
+{% block title %}الموديولات — SEHA{% endblock %}
+{% block breadcrumb %}<span class="cur">كل الموديولات</span>{% endblock %}
+
+{% block content %}
+<div style="text-align:center;margin-bottom:30px;padding-top:10px">
+  <div style="width:56px;height:56px;background:linear-gradient(135deg,#1a7a3f,#0d4f28);border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:900;color:#fff;margin-bottom:12px">S</div>
+  <div style="font-size:1.3rem;font-weight:800;color:var(--text-primary)">SEHA APP SYSTEM</div>
+  <div style="font-size:.85rem;color:var(--text-secondary);margin-top:4px">كل الشركات &bull; اختار الموديول</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;max-width:1100px;margin:0 auto">
+
+  <!-- Dashboard -->
+  <div class="card" style="padding:20px;position:relative">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">الداشبورد</div>
+      <span class="badge badge-info">نظرة عامة</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">4 صفحات</div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• مؤشرات الأداء اليومية</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• آخر الطلبات والإشعارات</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• المبيعات حسب القناة</li>
+    </ul>
+    <a href="{% url 'dashboard' %}" style="color:var(--accent);text-decoration:none;font-size:.85rem;font-weight:600">افتح الداشبورد ←</a>
+  </div>
+
+  <!-- Warehouses -->
+  <div class="card" style="padding:20px;position:relative">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">المخازن</div>
+      <span class="badge badge-success">تشغيل</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">9 صفحات</div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• لائحة الأصناف والمستودعات</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• طلبات التجهيز والشحن</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• التحويل بين المخازن</li>
+    </ul>
+    <a href="#" style="color:var(--accent);text-decoration:none;font-size:.85rem;font-weight:600">افتح المخازن ←</a>
+  </div>
+
+  <!-- Pricing -->
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">التسعير</div>
+      <span class="badge badge-success">تشغيل</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">3 صفحات</div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• قوائم الأسعار لكل قناة</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• الخصومات والعروض</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• مزامنة أسعار المنصات</li>
+    </ul>
+    <a href="#" style="color:var(--accent);text-decoration:none;font-size:.85rem;font-weight:600">افتح التسعير ←</a>
+  </div>
+
+  <!-- Purchasing -->
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">المشتريات</div>
+      <span class="badge badge-success">تشغيل</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">5 صفحات</div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• أوامر الشراء والموردين</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• استلام البضاعة</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• مطابقة الفواتير</li>
+    </ul>
+    <a href="#" style="color:var(--accent);text-decoration:none;font-size:.85rem;font-weight:600">افتح المشتريات ←</a>
+  </div>
+
+  <!-- Accounting -->
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">الحسابات</div>
+      <span class="badge badge-warning">مالية</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">9 صفحات</div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• فواتير المبيعات والمصروفات</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• القيود المحاسبية</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• ضريبة القيمة المضافة</li>
+    </ul>
+    <a href="#" style="color:var(--accent);text-decoration:none;font-size:.85rem;font-weight:600">افتح الحسابات ←</a>
+  </div>
+
+  <!-- Reports -->
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">التقارير</div>
+      <span class="badge badge-neutral">مالية</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">16 صفحة &mdash; <span style="color:var(--warning);font-weight:600">قريبًا</span></div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• تقارير المبيعات والأرباح</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• تقارير المخزون</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• التحليلات والمؤشرات</li>
+    </ul>
+    <span style="color:var(--text-muted);font-size:.85rem">قيد التطوير</span>
+  </div>
+
+  <!-- Settings -->
+  <div class="card" style="padding:20px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px">
+      <div style="font-size:1.1rem;font-weight:700">الإعدادات</div>
+      <span class="badge badge-neutral">إدارة</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:12px">4 صفحات</div>
+    <ul style="list-style:none;padding:0;margin-bottom:16px">
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• المستخدمين والصلاحيات</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• الشركات والمخازن</li>
+      <li style="font-size:.82rem;color:var(--text-secondary);padding:3px 0">• ربط Zoho والمزامنة</li>
+    </ul>
+    <a href="{% url 'settings:users' %}" style="color:var(--accent);text-decoration:none;font-size:.85rem;font-weight:600">افتح الإعدادات ←</a>
+  </div>
+
+</div>
+{% endblock %}

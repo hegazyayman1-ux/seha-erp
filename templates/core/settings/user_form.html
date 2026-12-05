@@ -1,0 +1,196 @@
+{% extends "layouts/base.html" %}
+{% load seha_tags %}
+{% block title %}{% if editing %}تعديل مستخدم{% else %}إضافة مستخدم{% endif %} — SEHA{% endblock %}
+{% block nav_settings %}active{% endblock %}
+{% block nav_settings_open %}open{% endblock %}
+{% block nav_users %}active{% endblock %}
+{% block breadcrumb %}الإعدادات &bull; <a href="{% url 'settings:users' %}" style="color:var(--accent);text-decoration:none">المستخدمين</a> &bull; <span class="cur">{% if editing %}{{ init_full_name }}{% else %}إضافة{% endif %}</span>{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-breadcrumb">الإعدادات ← <a href="{% url 'settings:users' %}" style="color:var(--accent)">المستخدمين والصلاحيات</a></div>
+    <div class="pg-title">{% if editing %}تعديل مستخدم{% else %}إضافة مستخدم جديد{% endif %}</div>
+    <div style="font-size:.8rem;color:var(--text-secondary);margin-top:4px">الموظف بياخد دور واحد. الدور بيجيب الموديولات الجاهزة. وإنت عارف عليها تعدّل عليها.</div>
+  </div>
+  <div class="pg-actions">
+    <a href="{% url 'settings:users' %}" class="btn btn-secondary">رجوع</a>
+  </div>
+</div>
+
+<form method="post" id="user-form">
+{% csrf_token %}
+
+<!-- SECTION 1: Employee Data -->
+<div class="card mb" style="margin-bottom:16px">
+  <div class="card-header"><span class="card-title">بيانات الموظف</span></div>
+  <div class="card-body">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">الاسم الكامل <span class="req">*</span></label>
+        <input type="text" name="full_name" class="form-ctrl {% if errors.full_name %}err{% endif %}"
+          value="{{ init_full_name }}" placeholder="الاسم الرباعي">
+        {% if errors.full_name %}<div class="form-err">{{ errors.full_name }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">الإيميل (اسم الدخول) <span class="req">*</span></label>
+        <input type="email" name="email" class="form-ctrl {% if errors.email %}err{% endif %}"
+          value="{{ init_email }}" placeholder="name@example.com" dir="ltr">
+        {% if errors.email %}<div class="form-err">{{ errors.email }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">الموبايل</label>
+        <input type="tel" name="mobile" class="form-ctrl"
+          value="{{ init_mobile }}" placeholder="رقم 11" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">الوظيفة</label>
+        <input type="text" name="job_title" class="form-ctrl"
+          value="{{ init_job_title }}" placeholder="للعلم بس، مش بتأثر على الصلاحية">
+      </div>
+    </div>
+    {% if not editing %}
+    <div class="form-info">النظام بيولّد باسورد مؤقت، بيبان للأدمن مرة واحدة وهو بيسلّمه للموظف باليد. الموظف لازم يغيّره أول دخول — فيه ريست باسورد.</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- SECTION 2: Role & Company Scope -->
+<div class="card mb" style="margin-bottom:16px">
+  <div class="card-header"><span class="card-title">الدور ونطاق الشركة</span></div>
+  <div class="card-body">
+    <div class="form-group">
+      <label class="form-label">الدور <span class="req">*</span></label>
+      <select name="role_id" class="form-ctrl {% if errors.role_id %}err{% endif %}" style="max-width:320px">
+        <option value="">اختار دور</option>
+        {% for r in roles %}
+        <option value="{{ r.pk }}" {% if init_role_id == r.pk|stringformat:'s' %}selected{% endif %}>{{ r.name }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.role_id %}<div class="form-err">{{ errors.role_id }}</div>{% endif %}
+    </div>
+    <div class="form-group">
+      <label class="form-label">نطاق الشركة <span class="req">*</span></label>
+      <div class="radio-group" id="company-scope-group">
+        {% for c in companies %}
+        <label class="radio-opt {% if init_company_scope_id == c.pk|stringformat:'s' %}selected{% endif %}">
+          <input type="radio" name="company_scope_id" value="{{ c.pk }}"
+            {% if init_company_scope_id == c.pk|stringformat:'s' %}checked{% endif %}
+            onchange="syncRadio(this)">
+          {{ c.name_ar }}
+        </label>
+        {% endfor %}
+        <label class="radio-opt {% if not init_company_scope_id %}selected{% endif %}">
+          <input type="radio" name="company_scope_id" value=""
+            {% if not init_company_scope_id %}checked{% endif %}
+            onchange="syncRadio(this)">
+          كل الشركات
+        </label>
+      </div>
+      <div class="form-hint" style="margin-top:8px">نطاق الشركة بيمشي على كل حاجة: المستندات، والقيود، والتقارير.</div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 3: Permissions -->
+<div class="card mb" style="margin-bottom:20px">
+  <div class="card-header">
+    <span class="card-title">الموديولات والصلاحيات</span>
+    <span style="font-size:.76rem;color:var(--text-secondary)">جاية من الدور، وإنت تعدّل عليها</span>
+  </div>
+  <div class="card-body" style="padding:0">
+    <table class="perm-table" style="border-collapse:collapse;width:100%">
+      <thead>
+        <tr style="background:#f7faf8">
+          <th style="padding:10px 18px;text-align:right;border-bottom:1px solid var(--border)">الموديول</th>
+          <th style="padding:10px 12px;border-bottom:1px solid var(--border)">مايشوفش</th>
+          <th style="padding:10px 12px;border-bottom:1px solid var(--border)">مشاهدة</th>
+          <th style="padding:10px 12px;border-bottom:1px solid var(--border)">إضافة وتعديل</th>
+          <th style="padding:10px 12px;border-bottom:1px solid var(--border)">تأكيد</th>
+          <th style="padding:10px 18px;text-align:right;border-bottom:1px solid var(--border)">الصفحات</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for mod in modules %}
+        <tr style="border-bottom:1px solid #f0f4f1">
+          <td style="padding:10px 18px;font-weight:500;font-size:.86rem">{{ mod.label }}</td>
+          {% for lvl in '0123'|make_list %}
+          <td style="padding:10px 12px;text-align:center">
+            <input type="radio" name="module_level_{{ mod.key }}" value="{{ lvl }}"
+              {% if module_levels|get_item:mod.key == lvl %}checked{% endif %}
+              style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer">
+          </td>
+          {% endfor %}
+          <td style="padding:10px 18px;text-align:right;font-size:.76rem">
+            {% if module_levels|get_item:mod.key != '0' %}
+            <span style="color:var(--accent);font-weight:500">كل الـ {{ mod.count }} صفحة</span>
+            {% else %}
+            <span style="color:var(--text-muted)">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <!-- Extra Permissions -->
+    <div style="padding:16px 18px;border-top:1px solid var(--border);background:#fafcfb">
+      <div style="font-size:.82rem;font-weight:600;color:var(--text-secondary);margin-bottom:12px">صلاحيات إضافية</div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" name="extra_approve"
+            {% if extra_approve %}checked{% endif %}
+            style="width:15px;height:15px;accent-color:var(--accent);margin-top:2px">
+          <div>
+            <div style="font-size:.86rem;font-weight:500">يعتمد المستندات</div>
+            <div style="font-size:.75rem;color:var(--text-secondary)">اللي محتاجة اعتماد قبل الترسيل</div>
+          </div>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" name="extra_reverse"
+            {% if extra_reverse %}checked{% endif %}
+            style="width:15px;height:15px;accent-color:var(--accent);margin-top:2px">
+          <div>
+            <div style="font-size:.86rem;font-weight:500">يعدّل مستند مؤكّد</div>
+            <div style="font-size:.75rem;color:var(--text-secondary)">التعديل بينسجّل في سجل التعديلات</div>
+          </div>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+          <input type="checkbox" name="extra_cost"
+            {% if extra_cost %}checked{% endif %}
+            style="width:15px;height:15px;accent-color:var(--accent);margin-top:2px">
+          <div>
+            <div style="font-size:.86rem;font-weight:500">بيشوف التكلفة والربحية</div>
+            <div style="font-size:.75rem;color:var(--text-secondary)">أعمدة التكلفة في الأصناف والتقارير</div>
+          </div>
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ACTIONS -->
+<div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:20px">
+  <span style="font-size:.76rem;color:var(--text-secondary)">التعديل بيتسجّل من أول دخول جديد للموظف، وبينسجل في سجل التعديلات.</span>
+  <div style="display:flex;gap:10px">
+    <a href="{% url 'settings:users' %}" class="btn btn-ghost">إلغاء</a>
+    <button type="submit" name="action" value="add_another" class="btn btn-secondary">حفظ وإضافة تاني</button>
+    <button type="submit" name="action" value="save" class="btn btn-primary">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+      حفظ
+    </button>
+  </div>
+</div>
+</form>
+
+<script>
+function syncRadio(input) {
+  document.querySelectorAll('#company-scope-group .radio-opt').forEach(function(opt) {
+    opt.classList.remove('selected');
+  });
+  input.closest('.radio-opt').classList.add('selected');
+}
+</script>
+{% endblock %}

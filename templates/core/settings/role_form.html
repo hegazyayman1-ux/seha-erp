@@ -1,0 +1,85 @@
+{% extends "layouts/base.html" %}
+{% block title %}{% if editing %}تعديل دور{% else %}إضافة دور{% endif %} - SEHA{% endblock %}
+{% block nav_users %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if editing %}تعديل دور{% else %}إضافة دور جديد{% endif %}</div>
+    <div class="page-breadcrumb">الإعدادات ← <a href="{% url 'settings:roles' %}" style="color:var(--accent)">الأدوار</a> ← {% if editing %}{{ obj.name }}{% else %}جديد{% endif %}</div>
+  </div>
+  <a href="{% url 'settings:roles' %}" class="btn btn-secondary">رجوع</a>
+</div>
+
+<form method="post">
+{% csrf_token %}
+<div class="card mb-3">
+  <div class="card-header"><span class="card-title">بيانات الدور</span></div>
+  <div class="card-body">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">اسم الدور <span class="req">*</span></label>
+        <input type="text" name="name" class="form-control {% if errors.name %}error{% endif %}"
+          value="{{ form_data.name|default:obj.name|default:'' }}" placeholder="مثال: محاسب أول">
+        {% if errors.name %}<div class="form-error">{{ errors.name }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">الوصف</label>
+        <input type="text" name="description" class="form-control"
+          value="{{ form_data.description|default:obj.description|default:'' }}" placeholder="وصف اختياري">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><span class="card-title">مصفوفة الصلاحيات</span></div>
+  <div class="card-body">
+    <table class="perm-table">
+      <thead>
+        <tr>
+          <th style="min-width:120px">الصفحة</th>
+          {% for a in page_actions %}<th>{{ a|capfirst }}</th>{% endfor %}
+          {% for a in extra_actions %}<th style="color:var(--warning)">{{ a|capfirst }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for page_key, page_name in pages %}
+        <tr>
+          <td>{{ page_name }}</td>
+          {% for action in page_actions %}
+          <td>
+            <input type="checkbox" name="perm_{{ page_key }}_{{ action }}"
+              {% if perm_map and perm_map|length > 0 %}
+                {% with key=page_key|add:"__"|add:action %}
+                  {% if key in perm_map %}checked{% endif %}
+                {% endwith %}
+              {% endif %}>
+          </td>
+          {% endfor %}
+          {% for action in extra_actions %}
+          <td>
+            <input type="checkbox" name="perm_{{ page_key }}_{{ action }}"
+              {% if perm_map and perm_map|length > 0 %}
+                {% with key=page_key|add:"__"|add:action %}
+                  {% if key in perm_map %}checked{% endif %}
+                {% endwith %}
+              {% endif %}>
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div style="display:flex;gap:12px;justify-content:flex-end">
+  <a href="{% url 'settings:roles' %}" class="btn btn-secondary">إلغاء</a>
+  <button type="submit" class="btn btn-primary">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    {% if editing %}حفظ التعديلات{% else %}إضافة الدور{% endif %}
+  </button>
+</div>
+</form>
+{% endblock %}

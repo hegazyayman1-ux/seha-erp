@@ -1,0 +1,143 @@
+{% extends "layouts/base.html" %}
+{% block title %}الداشبورد — SEHA{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+{% block breadcrumb %}<span class="cur">الداشبورد</span>{% endblock %}
+
+{% block content %}
+<div class="pg-header">
+  <div>
+    <div class="pg-title">الداشبورد</div>
+    <div class="pg-breadcrumb">نظرة عامة على أداء اليوم</div>
+  </div>
+  <div class="pg-actions">
+    <span style="font-size:.8rem;color:var(--text-secondary)">آخر تحديث: الآن</span>
+  </div>
+</div>
+
+<!-- BIG STAT -->
+<div style="background:linear-gradient(135deg,#1a7a3f,#0d4f28);border-radius:14px;padding:24px 28px;margin-bottom:16px;color:#fff;display:flex;align-items:center;justify-content:space-between">
+  <div>
+    <div style="font-size:.85rem;opacity:.8;margin-bottom:6px">مبيعات اليوم</div>
+    <div style="font-size:2.2rem;font-weight:800">{{ today_sales|default:"0" }} <span style="font-size:1rem">ج.م</span></div>
+    <div style="font-size:.8rem;opacity:.7;margin-top:4px">{{ today_orders|default:"0" }} طلب مكتمل</div>
+  </div>
+  <div style="font-size:3rem;opacity:.25">📈</div>
+</div>
+
+<!-- STAT CARDS -->
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px">
+  <div class="card" style="padding:16px 18px">
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:8px">قيمة المخزون</div>
+    <div style="font-size:1.3rem;font-weight:700">{{ inventory_value|default:"0" }} <span style="font-size:.8rem;font-weight:400">ج.م</span></div>
+    <div style="font-size:.73rem;color:var(--text-muted);margin-top:4px">عبر {{ warehouse_count|default:"0" }} مخزن</div>
+  </div>
+  <div class="card" style="padding:16px 18px">
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:8px">طلبات مستنية تحضير</div>
+    <div style="font-size:1.3rem;font-weight:700;color:var(--warning)">{{ pending_prep|default:"0" }}</div>
+    <div style="font-size:.73rem;color:var(--text-muted);margin-top:4px">طلب في الانتظار</div>
+  </div>
+  <div class="card" style="padding:16px 18px">
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:8px">أصناف قاربت تخلص</div>
+    <div style="font-size:1.3rem;font-weight:700;color:var(--warning)">{{ near_empty|default:"0" }}</div>
+    <div style="font-size:.73rem;color:var(--text-muted);margin-top:4px">صنف تحت 20%</div>
+  </div>
+  <div class="card" style="padding:16px 18px">
+    <div style="font-size:.78rem;color:var(--text-secondary);margin-bottom:8px">أصناف تحت الحد الأدنى</div>
+    <div style="font-size:1.3rem;font-weight:700;color:var(--danger)">{{ below_min|default:"0" }}</div>
+    <div style="font-size:.73rem;color:var(--text-muted);margin-top:4px">تحتاج طلب شراء</div>
+  </div>
+</div>
+
+<!-- CHART + NOTIFICATIONS -->
+<div style="display:grid;grid-template-columns:1fr 320px;gap:16px;margin-bottom:16px">
+  <!-- Chart -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">المبيعات حسب القناة</span>
+      <span style="font-size:.75rem;color:var(--text-secondary)">آخر 7 أيام</span>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;gap:8px;align-items:flex-end;height:160px;padding-bottom:8px">
+        {% for ch in channels_data %}
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div style="font-size:.68rem;color:var(--text-secondary)">{{ ch.value }}</div>
+          <div style="width:100%;background:var(--accent);border-radius:4px 4px 0 0;height:{{ ch.pct }}%;opacity:.85;min-height:4px"></div>
+          <div style="font-size:.68rem;color:var(--text-secondary);white-space:nowrap">{{ ch.label }}</div>
+        </div>
+        {% empty %}
+        {% for item in '1234567'|make_list %}
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div style="font-size:.68rem;color:var(--text-secondary)">0</div>
+          <div style="width:100%;background:var(--accent);border-radius:4px 4px 0 0;height:10%;opacity:.85"></div>
+          <div style="font-size:.68rem;color:var(--text-secondary)">قناة {{ forloop.counter }}</div>
+        </div>
+        {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Notifications -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">الإشعارات</span>
+      <span class="badge badge-danger">{{ notif_count|default:"3" }}</span>
+    </div>
+    <div style="max-height:220px;overflow-y:auto">
+      {% for n in notifications %}
+      <div style="padding:11px 16px;border-bottom:1px solid #f0f4f1;font-size:.82rem">
+        <div style="font-weight:500">{{ n.title }}</div>
+        <div style="color:var(--text-secondary);margin-top:2px;font-size:.76rem">{{ n.time }}</div>
+      </div>
+      {% empty %}
+      <div style="padding:20px 16px;text-align:center;color:var(--text-muted);font-size:.82rem">
+        3 طلبات تحتاج تحضير<br>
+        <span style="margin-top:6px;display:block">5 أصناف تحت الحد الأدنى</span>
+        <span style="margin-top:6px;display:block">مزامنة Zoho: آخر تحديث 2 ساعة</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- RECENT ORDERS -->
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">آخر الطلبات</span>
+    <a href="#" style="font-size:.8rem;color:var(--accent);text-decoration:none">عرض الكل</a>
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>رقم الطلب</th>
+        <th>العميل</th>
+        <th>القناة</th>
+        <th>المبلغ</th>
+        <th>الحالة</th>
+        <th>التاريخ</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for order in recent_orders %}
+      <tr>
+        <td class="fw-500" dir="ltr">{{ order.number }}</td>
+        <td>{{ order.customer }}</td>
+        <td><span class="badge badge-info">{{ order.channel }}</span></td>
+        <td>{{ order.amount }} ج.م</td>
+        <td>
+          {% if order.status == 'completed' %}<span class="badge badge-success"><span class="dot"></span>مكتمل</span>
+          {% elif order.status == 'pending' %}<span class="badge badge-warning"><span class="dot"></span>مستنية</span>
+          {% elif order.status == 'cancelled' %}<span class="badge badge-danger"><span class="dot"></span>ملغي</span>
+          {% else %}<span class="badge badge-neutral">{{ order.status }}</span>{% endif %}
+        </td>
+        <td class="text-muted text-sm">{{ order.date }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6" style="text-align:center;padding:28px;color:var(--text-muted)">لا يوجد طلبات اليوم</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
