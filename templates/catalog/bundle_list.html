@@ -25,8 +25,8 @@
 
 <!-- actions bar -->
 <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-  <form method="get" style="display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap">
-    <div class="search-wrap" style="max-width:280px;min-width:160px;flex:1">
+  <form method="get" style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:nowrap;overflow-x:auto;min-width:0;padding-bottom:2px">
+    <div class="search-wrap" style="min-width:140px;flex-shrink:0">
       <input type="text" name="q" value="{{ filters.q }}" placeholder="كود الباندل أو الاسم" class="form-ctrl">
       <span class="search-ico">🔍</span>
     </div>
@@ -206,7 +206,7 @@
 // products list for bundle component selection
 var PRODUCTS = [
   {% for p in products_individual %}
-  {id: {{ p.pk }}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price }}},
+  {id: {{ p.pk }}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price|stringformat:".2f" }}},
   {% endfor %}
 ];
 
