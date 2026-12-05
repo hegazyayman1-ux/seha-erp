@@ -405,7 +405,7 @@
 <script>
 var INDIVIDUAL_PRODUCTS = [
   {% for p in products_individual %}
-  {id: {{p.pk}}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price }}},
+  {id: {{p.pk}}, name: "{{ p.name|escapejs }}", sku: "{{ p.sku|escapejs }}", price: {{ p.retail_price|stringformat:".2f" }}},
   {% endfor %}
 ];
 

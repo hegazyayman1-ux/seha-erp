@@ -176,7 +176,7 @@
     <div style="font-size:.85rem;font-weight:600;color:var(--text-secondary);margin-bottom:10px">الأسعار والتكاليف</div>
     <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)">
       <span class="text-sm text-muted">سعر الجمهور</span>
-      <span class="fw-500">{{ product.retail_price|floatformat:2 }} ج.م</span>
+      <span class="fw-500">{{ product.retail_price|stringformat:".2f" }} ج.م</span>
     </div>
     <div style="display:flex;justify-content:space-between;padding:6px 0">
       <span class="text-sm text-muted">التكلفة (من المبيعات)</span>

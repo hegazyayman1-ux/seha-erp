@@ -86,6 +86,7 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 LANGUAGE_CODE = 'ar'
 TIME_ZONE = 'Africa/Cairo'
 USE_I18N = True
+USE_L10N = False
 USE_TZ = True
 
 STATIC_URL = '/static/'

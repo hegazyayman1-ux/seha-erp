@@ -85,7 +85,7 @@
           {% endif %}
         </td>
         <td class="text-muted text-sm">{{ b.bundle_components.count }}</td>
-        <td class="fw-500">{{ b.retail_price|floatformat:2 }} ج.م</td>
+        <td class="fw-500">{{ b.retail_price|stringformat:".2f" }} ج.م</td>
         <td class="text-sm">{{ b.company.name_ar }}</td>
         <td>
           {% if b.status == 'active' %}
