@@ -7,9 +7,10 @@ def seha_context(request):
     companies = request.user.get_accessible_companies()
     active_company_id = request.session.get('active_company_id')
     active_company = None
-    if active_company_id:
+    # 0 is the sentinel meaning "all companies" (no single active company)
+    if active_company_id and active_company_id != 0:
         active_company = companies.filter(id=active_company_id).first()
-    if not active_company and companies.exists():
+    if active_company is None and active_company_id != 0 and companies.exists():
         active_company = companies.first()
         request.session['active_company_id'] = active_company.id
     return {

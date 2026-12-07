@@ -25,26 +25,28 @@
 
 <!-- actions bar -->
 <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-  <form method="get" style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:nowrap;overflow-x:auto;min-width:0;padding-bottom:2px">
+  <form method="get" id="bundle-filter-form" style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:nowrap;overflow-x:auto;min-width:0;padding-bottom:2px">
     <div class="search-wrap" style="min-width:140px;flex-shrink:0">
-      <input type="text" name="q" value="{{ filters.q }}" placeholder="كود الباندل أو الاسم" class="form-ctrl">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="كود الباندل أو الاسم" class="form-ctrl" onchange="document.getElementById('bundle-filter-form').submit()">
       <span class="search-ico">🔍</span>
     </div>
-    <select name="company" class="form-ctrl filter-sel">
+    <select name="company" class="form-ctrl filter-sel" onchange="this.form.submit()">
       <option value="">كل الشركات</option>
       {% for c in companies %}<option value="{{ c.pk }}" {% if filters.company == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
     </select>
-    <select name="type" class="form-ctrl filter-sel">
+    <select name="type" class="form-ctrl filter-sel" onchange="this.form.submit()">
       <option value="">كل الأنواع</option>
       <option value="standard" {% if filters.type == 'standard' %}selected{% endif %}>باندل عادي</option>
       <option value="linked_promo" {% if filters.type == 'linked_promo' %}selected{% endif %}>مرتبط ببرومو باك</option>
     </select>
-    <select name="status" class="form-ctrl filter-sel">
+    <select name="status" class="form-ctrl filter-sel" onchange="this.form.submit()">
       <option value="">الحالة</option>
       <option value="active" {% if filters.status == 'active' %}selected{% endif %}>نشط</option>
       <option value="suspended" {% if filters.status == 'suspended' %}selected{% endif %}>موقوف</option>
     </select>
-    <button type="submit" class="btn btn-secondary btn-sm">فلترة</button>
+    {% if filters.q or filters.type or filters.company or filters.status %}
+    <a href="{% url 'catalog:bundle_list' %}" class="btn btn-ghost btn-sm">مسح</a>
+    {% endif %}
   </form>
   <div style="display:flex;gap:8px;flex-shrink:0">
     <a href="{% url 'catalog:bundle_export' %}" class="btn btn-secondary btn-sm">⬇ تصدير Excel</a>
@@ -70,7 +72,7 @@
     </thead>
     <tbody>
       {% for b in bundles %}
-      <tr>
+      <tr style="cursor:pointer" onclick="window.location='{% url 'catalog:bundle_view' b.pk %}'">
         <td>
           {% if b.image %}<img src="{{ b.image.url }}" style="width:32px;height:32px;object-fit:cover;border-radius:6px">
           {% else %}<div style="width:32px;height:32px;border-radius:6px;background:#f0f4f1;display:flex;align-items:center;justify-content:center;font-size:14px">⊞</div>{% endif %}
@@ -94,7 +96,7 @@
             <span class="badge badge-danger"><span class="dot"></span> موقوف</span>
           {% endif %}
         </td>
-        <td>
+        <td onclick="event.stopPropagation()">
           <div style="display:flex;gap:8px;align-items:center">
             <a href="{% url 'catalog:bundle_view' b.pk %}" style="color:var(--accent);text-decoration:none;font-size:.82rem">عرض</a>
             <a href="{% url 'catalog:bundle_edit' b.pk %}" style="color:var(--accent);text-decoration:none;font-size:.82rem">تعديل</a>

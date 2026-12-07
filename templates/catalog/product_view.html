@@ -97,12 +97,7 @@
           {% endfor %}
           <tr style="border-top:2px solid var(--border);font-weight:600">
             <td colspan="3" style="text-align:left">المجموع</td>
-            <td style="text-align:center">
-              {% with total=0 %}
-              {% for comp in components %}{{ comp.cost_ratio|add:0 }}{% endfor %}
-              {% endwith %}
-              —
-            </td>
+            <td style="text-align:center">{{ total_ratio }}%</td>
           </tr>
         </tbody>
       </table>
@@ -132,13 +127,21 @@
   <div id="tab-audit" style="display:none">
     <div class="card" style="padding:20px">
       {% if audit_logs %}
-      <table class="data-table">
-        <thead><tr><th>الوقت</th><th>المستخدم</th><th>الحدث</th><th>الحقل</th><th>القيمة القديمة</th><th>الجديدة</th></tr></thead>
+      <div style="overflow-x:auto">
+      <table class="data-table" style="min-width:600px">
+        <thead><tr>
+          <th style="white-space:nowrap;width:120px">الوقت</th>
+          <th style="white-space:nowrap">المستخدم</th>
+          <th style="white-space:nowrap;width:80px">الحدث</th>
+          <th style="white-space:nowrap">الحقل</th>
+          <th>القيمة القديمة</th>
+          <th>الجديدة</th>
+        </tr></thead>
         <tbody>
           {% for log in audit_logs %}
           <tr>
-            <td class="text-sm text-muted">{{ log.created_at|date:"Y-m-d H:i" }}</td>
-            <td class="text-sm">{{ log.user }}</td>
+            <td class="text-sm text-muted" style="white-space:nowrap">{{ log.timestamp|date:"Y-m-d H:i" }}</td>
+            <td class="text-sm" style="white-space:nowrap">{{ log.user }}</td>
             <td><span class="badge badge-neutral">{{ log.action }}</span></td>
             <td class="text-sm text-muted">{{ log.field_name|default:"—" }}</td>
             <td class="text-sm text-muted">{{ log.old_value|default:"—" }}</td>
@@ -147,6 +150,7 @@
           {% endfor %}
         </tbody>
       </table>
+      </div>
       {% else %}
       <div class="text-center text-muted" style="padding:32px">لا توجد تعديلات مسجّلة</div>
       {% endif %}

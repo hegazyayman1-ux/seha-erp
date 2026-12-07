@@ -72,11 +72,15 @@ def logout_view(request):
 
 def switch_company(request):
     if request.method == 'POST' and request.user.is_authenticated:
-        company_id = request.POST.get('company_id')
-        accessible = request.user.get_accessible_companies()
-        if accessible.filter(id=company_id).exists():
-            request.session['active_company_id'] = int(company_id)
-    return redirect(request.META.get('HTTP_REFERER', '/modules/'))
+        company_id = request.POST.get('company_id', '').strip()
+        if company_id == '0' or company_id == '':
+            request.session['active_company_id'] = 0  # 0 = all companies
+        else:
+            accessible = request.user.get_accessible_companies()
+            if accessible.filter(id=company_id).exists():
+                request.session['active_company_id'] = int(company_id)
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER', '/modules/')
+    return redirect(next_url)
 
 
 @login_required

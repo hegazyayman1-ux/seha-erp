@@ -21,31 +21,79 @@
 <div class="card">
   <!-- Filters bar -->
   <div style="padding:12px 16px;border-bottom:1px solid var(--border)">
-    <form method="get" style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow:hidden">
-      <div style="position:relative;flex:1;min-width:140px;max-width:280px">
-        <span style="position:absolute;top:50%;transform:translateY(-50%);right:10px;color:var(--text-muted);pointer-events:none">
-          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <input type="text" name="search" placeholder="بالاسم أو الإيميل" value="{{ request.GET.search }}"
-          style="width:100%;padding:6px 30px 6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:8px">
+
+      <!-- زر ترتيب + dropdown -->
+      <div style="position:relative" id="sort-wrap">
+        <button type="button" id="sort-btn" onclick="toggleSortPanel()"
+          style="display:flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;white-space:nowrap">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          ترتيب
+          {% if request.GET.search or request.GET.role_id or request.GET.company_id or request.GET.status %}
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:var(--accent);color:#fff;font-size:.65rem;font-weight:700">
+            {{ request.GET.search|yesno:'1,0'|add:request.GET.role_id|yesno:'1,0' }}
+          </span>
+          {% endif %}
+          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" id="sort-chevron"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+
+        <!-- Panel -->
+        <div id="sort-panel" style="display:none;position:absolute;top:calc(100% + 6px);right:0;width:300px;background:var(--body-bg);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:200;padding:16px;direction:rtl">
+          <form method="get" id="sort-form">
+            <!-- بحث -->
+            <div style="margin-bottom:12px">
+              <label style="display:block;font-size:.75rem;color:var(--text-secondary);margin-bottom:4px;font-weight:600">بحث بالاسم أو الإيميل</label>
+              <div style="position:relative">
+                <span style="position:absolute;top:50%;transform:translateY(-50%);right:9px;color:var(--text-muted);pointer-events:none">
+                  <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                </span>
+                <input type="text" name="search" placeholder="ابحث..." value="{{ request.GET.search }}"
+                  style="width:100%;padding:6px 28px 6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;box-sizing:border-box">
+              </div>
+            </div>
+            <!-- الدور -->
+            <div style="margin-bottom:12px">
+              <label style="display:block;font-size:.75rem;color:var(--text-secondary);margin-bottom:4px;font-weight:600">الدور</label>
+              <select name="role_id" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;box-sizing:border-box">
+                <option value="">كل الأدوار</option>
+                {% for r in roles %}<option value="{{ r.pk }}" {% if request.GET.role_id == r.pk|stringformat:'s' %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <!-- نطاق الشركة -->
+            <div style="margin-bottom:12px">
+              <label style="display:block;font-size:.75rem;color:var(--text-secondary);margin-bottom:4px;font-weight:600">نطاق الشركة</label>
+              <select name="company_id" style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;box-sizing:border-box">
+                <option value="">كل الشركات</option>
+                {% for c in companies %}<option value="{{ c.pk }}" {% if request.GET.company_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+              </select>
+            </div>
+            <!-- الحالة -->
+            <div style="margin-bottom:16px">
+              <label style="display:block;font-size:.75rem;color:var(--text-secondary);margin-bottom:4px;font-weight:600">الحالة</label>
+              <div style="display:flex;gap:6px">
+                <label style="flex:1;display:flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:.82rem;{% if not request.GET.status %}background:var(--accent);color:#fff;border-color:var(--accent){% else %}background:var(--body-bg);color:var(--text-primary){% endif %}">
+                  <input type="radio" name="status" value="" {% if not request.GET.status %}checked{% endif %} style="display:none" onchange="this.form.submit()"> الكل
+                </label>
+                <label style="flex:1;display:flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:.82rem;{% if request.GET.status == 'active' %}background:var(--accent);color:#fff;border-color:var(--accent){% else %}background:var(--body-bg);color:var(--text-primary){% endif %}">
+                  <input type="radio" name="status" value="active" {% if request.GET.status == 'active' %}checked{% endif %} style="display:none" onchange="this.form.submit()"> نشط
+                </label>
+                <label style="flex:1;display:flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--border);border-radius:7px;cursor:pointer;font-size:.82rem;{% if request.GET.status == 'inactive' %}background:var(--accent);color:#fff;border-color:var(--accent){% else %}background:var(--body-bg);color:var(--text-primary){% endif %}">
+                  <input type="radio" name="status" value="inactive" {% if request.GET.status == 'inactive' %}checked{% endif %} style="display:none" onchange="this.form.submit()"> موقوف
+                </label>
+              </div>
+            </div>
+            <!-- أزرار -->
+            <div style="display:flex;gap:8px">
+              <button type="submit" class="btn btn-primary btn-sm" style="flex:1">تطبيق</button>
+              {% if request.GET.search or request.GET.role_id or request.GET.company_id or request.GET.status %}
+              <a href="{% url 'settings:users' %}" class="btn btn-ghost btn-sm">مسح</a>
+              {% endif %}
+            </div>
+          </form>
+        </div>
       </div>
-      <select name="role_id"
-        style="flex-shrink:0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;width:auto">
-        <option value="">كل الأدوار</option>
-        {% for r in roles %}<option value="{{ r.pk }}" {% if request.GET.role_id == r.pk|stringformat:'s' %}selected{% endif %}>{{ r.name }}</option>{% endfor %}
-      </select>
-      <select name="company_id"
-        style="flex-shrink:0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;width:auto">
-        <option value="">نطاق الشركة</option>
-        {% for c in companies %}<option value="{{ c.pk }}" {% if request.GET.company_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
-      </select>
-      <select name="status"
-        style="flex-shrink:0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--body-bg);color:var(--text-primary);font-family:inherit;cursor:pointer;width:auto">
-        <option value="">الحالة</option>
-        <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>نشط</option>
-        <option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>موقوف</option>
-      </select>
-      <button type="submit" class="btn btn-secondary btn-sm" style="flex-shrink:0;white-space:nowrap">بحث</button>
+
+      <!-- أزرار الإجراءات -->
       <div style="margin-left:auto;display:flex;gap:8px;flex-shrink:0">
         <button type="button" class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="openImport()">
           <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -60,7 +108,7 @@
           إضافة مستخدم
         </a>
       </div>
-    </form>
+    </div>
   </div>
 
   <table class="data-table">
@@ -192,6 +240,30 @@
 {% block extra_js %}
 <script>
 const CSRF = '{{ csrf_token }}';
+
+// ── Sort/Filter Panel ──
+function toggleSortPanel() {
+  var panel = document.getElementById('sort-panel');
+  var chevron = document.getElementById('sort-chevron');
+  var open = panel.style.display !== 'none';
+  panel.style.display = open ? 'none' : 'block';
+  chevron.style.transform = open ? '' : 'rotate(180deg)';
+}
+// إغلاق عند الضغط خارج الـ panel
+document.addEventListener('click', function(e) {
+  var wrap = document.getElementById('sort-wrap');
+  if (wrap && !wrap.contains(e.target)) {
+    document.getElementById('sort-panel').style.display = 'none';
+    document.getElementById('sort-chevron').style.transform = '';
+  }
+});
+// إذا في فلاتر مفعّلة، افتح الـ panel تلقائياً
+{% if request.GET.search or request.GET.role_id or request.GET.company_id or request.GET.status %}
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('sort-panel').style.display = 'block';
+  document.getElementById('sort-chevron').style.transform = 'rotate(180deg)';
+});
+{% endif %}
 
 // ── Toggle Active ──
 function toggleActive(pk, btn) {

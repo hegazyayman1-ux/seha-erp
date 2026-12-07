@@ -19,6 +19,13 @@ MONTHS = [
     (9, 'سبتمبر'), (10, 'أكتوبر'), (11, 'نوفمبر'), (12, 'ديسمبر'),
 ]
 
+PALETTE_COLORS = [
+    '#1a3a6b', '#2563eb', '#0ea5e9', '#0d9488', '#2a7a4f', '#16a34a',
+    '#84cc16', '#eab308', '#f97316', '#c0541e', '#ef4444', '#dc2626',
+    '#9333ea', '#7c3aed', '#db2777', '#be185d', '#64748b', '#374151',
+    '#111827', '#78716c',
+]
+
 
 # ─── USERS ────────────────────────────────────────────────────────────────────
 
@@ -536,15 +543,33 @@ def _annotate_companies(qs):
 
 @login_required
 def companies_list(request):
-    companies = _annotate_companies(Company.objects.order_by('code'))
     if request.method == 'POST':
         return _save_company(request, None)
+    filter_company = request.GET.get('company_id', '').strip()
+    if not filter_company:
+        active_co = request.session.get('active_company_id', 0)
+        if active_co and active_co != 0:
+            filter_company = str(active_co)
+    qs = Company.objects.order_by('code')
+    if filter_company:
+        qs = qs.filter(id=filter_company)
+    companies = _annotate_companies(qs)
     return render(request, 'core/settings/companies.html', {
         'companies': companies,
         'section': 'companies',
         'show_form': False,
         'months': MONTHS,
+        'palette_colors': PALETTE_COLORS,
+        'filter_company': filter_company,
     })
+
+
+def _filtered_companies(request):
+    active_co = request.session.get('active_company_id', 0)
+    qs = Company.objects.order_by('code')
+    if active_co and active_co != 0:
+        qs = qs.filter(id=active_co)
+    return _annotate_companies(qs)
 
 
 @login_required
@@ -552,7 +577,7 @@ def company_add(request):
     if request.method == 'POST':
         return _save_company(request, None)
     return render(request, 'core/settings/companies.html', {
-        'companies': _annotate_companies(Company.objects.order_by('code')),
+        'companies': _filtered_companies(request),
         'obj': None,
         'form_data': {},
         'init_code': '',
@@ -567,6 +592,7 @@ def company_add(request):
         'show_form': True,
         'editing': False,
         'months': MONTHS,
+        'palette_colors': PALETTE_COLORS,
     })
 
 
@@ -576,7 +602,7 @@ def company_edit(request, pk):
     if request.method == 'POST':
         return _save_company(request, company)
     return render(request, 'core/settings/companies.html', {
-        'companies': _annotate_companies(Company.objects.order_by('code')),
+        'companies': _filtered_companies(request),
         'obj': company,
         'form_data': {},
         'init_code': company.code,
@@ -591,6 +617,7 @@ def company_edit(request, pk):
         'show_form': True,
         'editing': True,
         'months': MONTHS,
+        'palette_colors': PALETTE_COLORS,
     })
 
 
@@ -623,7 +650,7 @@ def _save_company(request, company):
             'companies': _annotate_companies(Company.objects.order_by('code')),
             'obj': company, 'errors': errors, 'form_data': data,
             'section': 'companies', 'show_form': True, 'editing': company is not None,
-            'months': MONTHS,
+            'months': MONTHS, 'palette_colors': PALETTE_COLORS,
             'init_code': code, 'init_name_ar': name_ar, 'init_name_en': name_en,
             'init_legal_name': legal_name, 'init_tax_number': tax_number,
             'init_commercial_register': commercial_register,
@@ -642,27 +669,243 @@ def _save_company(request, company):
         company.fiscal_year_start = fiscal_year_start
         company.has_inventory = has_inventory
         company.updated_at = timezone.now()
+        if 'logo' in request.FILES:
+            company.logo = request.FILES['logo']
+        color = data.get('color', '').strip()
+        if color and color.startswith('#') and len(color) == 7:
+            company.color = color
         company.save()
 
     messages.success(request, f'تم حفظ الشركة {name_ar} بنجاح')
     return redirect('settings:companies')
 
 
+@login_required
+def companies_export(request):
+    companies = Company.objects.order_by('code')
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'الشركات'
+    ws.sheet_view.rightToLeft = True
+
+    hdr_fill  = PatternFill('solid', fgColor='1a3a6b')
+    hdr_font  = Font(bold=True, color='FFFFFF', size=11)
+    hdr_align = Alignment(horizontal='center', vertical='center', wrap_text=True)
+    thin   = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    headers    = ['الكود', 'الاسم بالعربي', 'الاسم بالإنجليزي', 'الاسم القانوني',
+                  'النوع', 'السجل التجاري', 'الرقم الضريبي', 'بداية السنة المالية', 'اللون', 'الحالة']
+    col_widths = [10, 25, 25, 25, 18, 18, 18, 22, 10, 10]
+
+    for col, (hdr, w) in enumerate(zip(headers, col_widths), 1):
+        cell = ws.cell(row=1, column=col, value=hdr)
+        cell.fill  = hdr_fill
+        cell.font  = hdr_font
+        cell.alignment = hdr_align
+        cell.border    = border
+        ws.column_dimensions[get_column_letter(col)].width = w
+
+    ws.row_dimensions[1].height = 28
+    row_fill_even = PatternFill('solid', fgColor='F7FAF8')
+    data_align = Alignment(horizontal='right', vertical='center')
+
+    for row_idx, c in enumerate(companies, 2):
+        fill = row_fill_even if row_idx % 2 == 0 else None
+        values = [
+            c.code,
+            c.name_ar,
+            c.name_en,
+            c.legal_name or '',
+            'بحسابات ومخزن' if c.has_inventory else 'بحسابات بس',
+            c.commercial_register or '',
+            c.tax_number or '',
+            c.fiscal_year_start,
+            c.color or '',
+            'نشطة' if c.is_active else 'موقوفة',
+        ]
+        for col, val in enumerate(values, 1):
+            cell = ws.cell(row=row_idx, column=col, value=val)
+            cell.alignment = data_align
+            cell.border    = border
+            if fill:
+                cell.fill = fill
+        ws.row_dimensions[row_idx].height = 22
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    fname = f'companies_{timezone.now().strftime("%Y%m%d_%H%M")}.xlsx'
+    response = HttpResponse(
+        output.read(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{fname}"'
+    return response
+
+
+@login_required
+def companies_import(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST only'}, status=405)
+
+    f = request.FILES.get('file')
+    if not f:
+        return JsonResponse({'ok': False, 'error': 'لم يتم رفع ملف'})
+
+    ext = f.name.rsplit('.', 1)[-1].lower()
+    if ext not in ('xlsx', 'xls', 'csv'):
+        return JsonResponse({'ok': False, 'error': 'صيغة الملف غير مدعومة. استخدم xlsx أو csv'})
+
+    rows = []
+    if ext == 'csv':
+        import csv, codecs
+        reader = csv.DictReader(codecs.iterdecode(f, 'utf-8-sig'))
+        rows = list(reader)
+    else:
+        wb = openpyxl.load_workbook(f, read_only=True, data_only=True)
+        ws = wb.active
+        headers = [str(c.value or '').strip() for c in next(ws.iter_rows(min_row=1, max_row=1))]
+        for row in ws.iter_rows(min_row=2, values_only=True):
+            rows.append(dict(zip(headers, row)))
+        wb.close()
+
+    def pick(row, *keys):
+        for k in keys:
+            v = row.get(k)
+            if v is not None and str(v).strip():
+                return str(v).strip()
+        return ''
+
+    created, skipped, errors_list = [], [], []
+
+    with transaction.atomic():
+        for i, row in enumerate(rows, 2):
+            code    = pick(row, 'الكود', 'code', 'Code').upper()
+            name_ar = pick(row, 'الاسم بالعربي', 'name_ar', 'الاسم العربي')
+            name_en = pick(row, 'الاسم بالإنجليزي', 'name_en', 'الاسم الإنجليزي')
+            if not code or not name_ar or not name_en:
+                errors_list.append(f'صف {i}: الكود والاسمان مطلوبان')
+                continue
+            if Company.objects.filter(code=code).exists():
+                skipped.append(code)
+                continue
+            company_type = pick(row, 'النوع', 'type', 'company_type')
+            has_inventory = 'مخزن' in company_type or company_type.lower() in ('inventory', 'بحسابات ومخزن')
+            color = pick(row, 'اللون', 'color', 'Color')
+            if color and not (color.startswith('#') and len(color) == 7):
+                color = ''
+            fiscal = pick(row, 'بداية السنة المالية', 'fiscal_year_start')
+            try:
+                fiscal = int(fiscal) if fiscal else 1
+            except ValueError:
+                fiscal = 1
+
+            company = Company(
+                code=code,
+                name_ar=name_ar,
+                name_en=name_en,
+                legal_name=pick(row, 'الاسم القانوني', 'legal_name') or '',
+                tax_number=pick(row, 'الرقم الضريبي', 'tax_number') or '',
+                commercial_register=pick(row, 'السجل التجاري', 'commercial_register') or '',
+                fiscal_year_start=fiscal,
+                has_inventory=has_inventory,
+                color=color,
+            )
+            company.save()
+            created.append(name_ar)
+
+    return JsonResponse({'ok': True, 'created': created, 'skipped': skipped, 'errors': errors_list})
+
+
 # ─── WAREHOUSES ───────────────────────────────────────────────────────────────
 
 @login_required
-def warehouses_list(request):
+def warehouses_export(request):
     warehouses = Warehouse.objects.select_related('company', 'platform', 'manager').order_by('code')
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'المخازن'
+    ws.sheet_view.rightToLeft = True
+
+    hdr_fill  = PatternFill('solid', fgColor='1a3a6b')
+    hdr_font  = Font(bold=True, color='FFFFFF', size=11)
+    hdr_align = Alignment(horizontal='center', vertical='center', wrap_text=True)
+    thin   = Side(style='thin', color='CCCCCC')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+    headers    = ['الكود', 'الاسم', 'الشركة', 'المنصة', 'المدير', 'العنوان', 'منطقة تحضير', 'الحد الأدنى', 'الحالة']
+    col_widths = [10, 25, 20, 18, 22, 28, 14, 14, 10]
+
+    for col, (hdr, w) in enumerate(zip(headers, col_widths), 1):
+        cell = ws.cell(row=1, column=col, value=hdr)
+        cell.fill  = hdr_fill
+        cell.font  = hdr_font
+        cell.alignment = hdr_align
+        cell.border    = border
+        ws.column_dimensions[get_column_letter(col)].width = w
+
+    ws.row_dimensions[1].height = 28
+    row_fill_even = PatternFill('solid', fgColor='F7FAF8')
+    data_align = Alignment(horizontal='right', vertical='center')
+
+    for row_idx, wh in enumerate(warehouses, 2):
+        fill = row_fill_even if row_idx % 2 == 0 else None
+        values = [
+            wh.code or '',
+            wh.name,
+            wh.company.name_ar if wh.company else '',
+            wh.platform.name if wh.platform else '',
+            wh.manager.full_name if wh.manager else '',
+            wh.address or '',
+            'نعم' if wh.is_prep_area else 'لا',
+            wh.min_stock_default or '',
+            'نشط' if wh.is_active else 'موقوف',
+        ]
+        for col, val in enumerate(values, 1):
+            cell = ws.cell(row=row_idx, column=col, value=val)
+            cell.alignment = data_align
+            cell.border    = border
+            if fill:
+                cell.fill = fill
+        ws.row_dimensions[row_idx].height = 22
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    fname = f'warehouses_{timezone.now().strftime("%Y%m%d_%H%M")}.xlsx'
+    response = HttpResponse(
+        output.read(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{fname}"'
+    return response
+
+
+@login_required
+def warehouses_list(request):
     companies = Company.objects.filter(is_active=True)
     platforms = Platform.objects.filter(is_active=True)
     managers = User.objects.filter(is_active=True).order_by('full_name')
     if request.method == 'POST':
+        warehouses = Warehouse.objects.select_related('company', 'platform', 'manager').order_by('code')
         return _save_warehouse(request, None, warehouses, companies, platforms, managers)
+    filter_company = request.GET.get('company_id', '').strip()
+    if not filter_company:
+        active_co = request.session.get('active_company_id', 0)
+        if active_co and active_co != 0:
+            filter_company = str(active_co)
+    warehouses = Warehouse.objects.select_related('company', 'platform', 'manager').order_by('code')
+    if filter_company:
+        warehouses = warehouses.filter(company_id=filter_company)
     return render(request, 'core/settings/warehouses.html', {
         'warehouses': warehouses,
         'companies': companies,
         'platforms': platforms,
         'managers': managers,
+        'filter_company': filter_company,
         'section': 'warehouses',
         'show_form': False,
     })

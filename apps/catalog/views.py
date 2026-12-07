@@ -109,6 +109,12 @@ def product_list(request):
     brand  = request.GET.get('brand', '')
     status = request.GET.get('status', '')
 
+    # Default to active company when no explicit filter
+    if not company:
+        active_co = request.session.get('active_company_id', 0)
+        if active_co and active_co != 0:
+            company = str(active_co)
+
     if q:
         qs = qs.filter(Q(sku__icontains=q) | Q(name__icontains=q) | Q(barcode__icontains=q))
     if ptype:
@@ -226,7 +232,7 @@ def product_add(request):
         if not errors:
             with transaction.atomic():
                 parts = [name_brand, name_category, name_color, name_details, name_size]
-                name = ' · '.join(p for p in parts if p)
+                name = ' '.join(p for p in parts if p)
 
                 product = Product.objects.create(
                     product_type=ptype,
@@ -257,6 +263,11 @@ def product_add(request):
                 cat_ids = request.POST.getlist('categories')
                 if cat_ids:
                     product.categories.set(cat_ids)
+
+                image = request.FILES.get('image')
+                if image:
+                    product.image = image
+                    product.save(update_fields=['image'])
 
                 _log_product(product, request.user, 'create')
 
@@ -424,7 +435,7 @@ def product_edit(request, pk):
                 changes = [(f, o, n) for f, o, n in tracked if str(o) != str(n)]
 
                 parts = [name_brand, name_category, name_color, name_details, name_size]
-                new_name = ' · '.join(p for p in parts if p)
+                new_name = ' '.join(p for p in parts if p)
 
                 product.barcode        = barcode
                 product.name           = new_name
@@ -444,6 +455,9 @@ def product_edit(request, pk):
                 product.retail_price   = retail_price_val
                 product.status         = status
                 product.updated_at     = timezone.now()
+                image = request.FILES.get('image')
+                if image:
+                    product.image = image
                 product.save()
 
                 cat_ids = request.POST.getlist('categories')
@@ -527,8 +541,10 @@ def product_view(request, pk):
     product    = get_object_or_404(Product.objects.select_related('company', 'brand'), pk=pk)
     components = list(product.components.select_related('component').all()) if product.product_type == 'promo_pack' else []
     audit_logs = product.audit_logs.select_related('user').all()
+    total_ratio = sum(c.cost_ratio for c in components)
     return render(request, 'catalog/product_view.html', {
         'product': product, 'components': components, 'audit_logs': audit_logs,
+        'total_ratio': total_ratio,
     })
 
 
@@ -749,6 +765,12 @@ def bundle_list(request):
     company = request.GET.get('company', '')
     status  = request.GET.get('status', '')
 
+    # Default to active company when no explicit filter
+    if not company:
+        active_co = request.session.get('active_company_id', 0)
+        if active_co and active_co != 0:
+            company = str(active_co)
+
     if q:
         qs = qs.filter(Q(sku__icontains=q) | Q(name__icontains=q))
     if btype:
@@ -857,7 +879,7 @@ def bundle_add(request):
             )
         _log_bundle(bundle, request.user, 'create')
 
-    return JsonResponse({'ok': True, 'redirect': '/inventory/bundles/'})
+    return JsonResponse({'ok': True, 'redirect': f'/inventory/products/bundles/{bundle.pk}/'})
 
 
 # ─── bundle view ──────────────────────────────────────────────────────────────
@@ -867,10 +889,11 @@ def bundle_view(request, pk):
     bundle     = get_object_or_404(Bundle.objects.select_related('company', 'promo_pack'), pk=pk)
     components = bundle.bundle_components.select_related('product').all()
     audit_logs = bundle.audit_logs.select_related('user').all()
-    total      = sum(c.product.retail_price * c.quantity for c in components)
+    comp_rows  = [(c, c.product.retail_price * c.quantity) for c in components]
+    total      = sum(line for _, line in comp_rows)
     final      = total * (1 - bundle.discount_pct / 100)
     return render(request, 'catalog/bundle_view.html', {
-        'bundle': bundle, 'components': components,
+        'bundle': bundle, 'comp_rows': comp_rows,
         'audit_logs': audit_logs,
         'total_price': total, 'final_price': final,
     })

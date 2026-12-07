@@ -12,8 +12,8 @@
     <div class="pg-title">الشركات</div>
   </div>
   <div class="pg-actions">
-    <button type="button" class="btn btn-ghost btn-sm">استيراد</button>
-    <button type="button" class="btn btn-ghost btn-sm">تصدير</button>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="openImportModal()">📥 استيراد</button>
+    <a href="{% url 'settings:companies_export' %}" class="btn btn-ghost btn-sm">⬇ تصدير Excel</a>
     <a href="{% url 'settings:company_add' %}" class="btn btn-primary btn-sm">
       <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       إضافة شركة
@@ -114,8 +114,31 @@
         </div>
         <div class="form-group">
           <label class="form-label">اللوجو</label>
+          {% if editing and obj.logo %}
+          <div style="margin-bottom:8px;display:flex;align-items:center;gap:10px">
+            <img src="{{ obj.logo.url }}" style="height:36px;width:auto;object-fit:contain;max-width:80px;border:1px solid var(--border);border-radius:6px;padding:4px">
+            <span class="text-sm text-muted">اللوجو الحالي — ارفع ملف جديد لاستبداله</span>
+          </div>
+          {% endif %}
           <input type="file" name="logo" class="form-ctrl" accept=".png,.svg,.jpg,.jpeg" style="font-size:.8rem;padding:6px">
           <div class="form-hint">PNG أو SVG &bull; ارفع ملف</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">لون الشركة</label>
+          <input type="hidden" name="color" id="company-color-val" value="{% if editing %}{{ obj.color }}{% endif %}">
+          <div id="color-palette" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px">
+            {% for hex in palette_colors %}
+            <div class="color-swatch" data-color="{{ hex }}" title="{{ hex }}"
+              style="width:28px;height:28px;border-radius:6px;background:{{ hex }};cursor:pointer;border:2px solid transparent;transition:transform .1s,border-color .1s;flex-shrink:0"
+              onclick="selectColor('{{ hex }}')"></div>
+            {% endfor %}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <input type="color" id="color-custom-picker" style="width:36px;height:28px;border:1px solid var(--border);border-radius:6px;padding:1px;cursor:pointer"
+              oninput="selectColor(this.value)" title="لون مخصص">
+            <span class="text-sm text-muted">لون مخصص</span>
+            <span id="color-preview" style="display:inline-flex;align-items:center;gap:5px;font-size:.82rem;color:var(--text-muted)"></span>
+          </div>
         </div>
         {% if not editing %}
         <div class="form-info" style="margin-top:4px">
@@ -150,8 +173,22 @@
         {% for c in companies %}
         <tr>
           <td>
-            <div class="fw-500">{{ c.name_ar }}</div>
-            <div class="text-sm text-muted" dir="ltr">{{ c.name_en }}</div>
+            <div style="display:flex;align-items:center;gap:10px">
+              {% if c.color %}
+              <div title="{{ c.color }}" style="width:14px;height:14px;border-radius:50%;background:{{ c.color }};flex-shrink:0;border:1px solid rgba(0,0,0,.12)"></div>
+              {% else %}
+              <div style="width:14px;height:14px;border-radius:50%;background:var(--border);flex-shrink:0"></div>
+              {% endif %}
+              {% if c.logo %}
+              <img src="{{ c.logo.url }}" alt="{{ c.name_en }}" style="height:28px;width:auto;object-fit:contain;max-width:60px">
+              {% else %}
+              <div style="width:36px;height:28px;background:var(--border);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:.65rem;color:var(--text-muted)">لوجو</div>
+              {% endif %}
+              <div style="display:flex;flex-direction:column;gap:2px">
+                <div class="fw-500">{{ c.name_ar }}</div>
+                <div class="text-sm text-muted" dir="ltr">{{ c.name_en }}</div>
+              </div>
+            </div>
           </td>
           <td><span class="badge badge-info">{{ c.code }}</span></td>
           <td class="text-sm">{% if c.has_inventory %}بحسابات ومخزن{% else %}بحسابات بس{% endif %}</td>
@@ -176,7 +213,113 @@
   </div>
 </div>
 
+<!-- IMPORT MODAL -->
+<div id="modal-import" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;align-items:center;justify-content:center">
+  <div class="card" style="width:420px;max-width:95vw;padding:22px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <div style="font-size:1.05rem;font-weight:700">استيراد شركات من Excel</div>
+      <button onclick="closeImportModal()" class="btn btn-icon">✕</button>
+    </div>
+    <div id="import-upload-area">
+      <div id="import-dz" style="border:2px dashed var(--border);border-radius:10px;padding:28px;text-align:center;cursor:pointer;transition:border-color .15s" onclick="document.getElementById('import-file').click()">
+        <div style="font-size:1.6rem;margin-bottom:6px">📂</div>
+        <div class="text-sm text-muted">اسحب ملف هنا أو اضغط للاختيار</div>
+        <div class="text-sm text-muted" style="margin-top:4px">xlsx أو csv</div>
+        <input type="file" id="import-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="onImportFileChosen(this)">
+      </div>
+      <div class="form-hint" style="margin-top:8px">الأعمدة: الكود، الاسم بالعربي، الاسم بالإنجليزي، الاسم القانوني، النوع، السجل التجاري، الرقم الضريبي، بداية السنة المالية، اللون</div>
+    </div>
+    <div id="import-result" style="display:none">
+      <div id="import-summary" style="margin-bottom:12px;font-size:.88rem;line-height:1.8"></div>
+      <div id="import-errors" style="display:none;max-height:140px;overflow-y:auto;border:1px solid var(--danger-bg);border-radius:8px;padding:8px;font-size:.8rem;color:var(--danger);background:var(--danger-bg)"></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button onclick="closeImportModal()" class="btn btn-ghost w-100">إغلاق</button>
+      <button id="btn-do-import" onclick="doCompaniesImport()" class="btn btn-primary w-100">استيراد</button>
+    </div>
+  </div>
+</div>
+
 <script>
+function openImportModal() {
+  document.getElementById('modal-import').style.display = 'flex';
+  document.getElementById('import-result').style.display = 'none';
+  document.getElementById('import-upload-area').style.display = 'block';
+  document.getElementById('import-file').value = '';
+  document.getElementById('btn-do-import').style.display = '';
+  document.getElementById('btn-do-import').disabled = false;
+  document.getElementById('btn-do-import').textContent = 'استيراد';
+}
+function closeImportModal() {
+  var r = document.getElementById('import-result');
+  if (r.style.display !== 'none' && document.getElementById('import-summary').dataset.created > 0) {
+    location.reload();
+  } else {
+    document.getElementById('modal-import').style.display = 'none';
+  }
+}
+function onImportFileChosen(inp) {
+  if (inp.files[0]) {
+    var dz = document.getElementById('import-dz');
+    dz.style.borderColor = 'var(--accent)';
+    dz.querySelector('div:nth-child(2)').textContent = inp.files[0].name;
+  }
+}
+function doCompaniesImport() {
+  var inp = document.getElementById('import-file');
+  if (!inp.files[0]) { alert('اختر ملفًا أولًا'); return; }
+  var btn = document.getElementById('btn-do-import');
+  btn.disabled = true; btn.textContent = 'جاري الاستيراد...';
+  var fd = new FormData();
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fd.append('file', inp.files[0]);
+  fetch('{% url "settings:companies_import" %}', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(function(d) {
+      btn.style.display = 'none';
+      document.getElementById('import-upload-area').style.display = 'none';
+      document.getElementById('import-result').style.display = 'block';
+      var sum = document.getElementById('import-summary');
+      sum.dataset.created = d.created ? d.created.length : 0;
+      if (!d.ok) {
+        sum.innerHTML = '<span style="color:var(--danger)">❌ ' + (d.error || 'خطأ') + '</span>';
+        return;
+      }
+      var html = '';
+      if (d.created && d.created.length)  html += '✅ تمت إضافة <strong>' + d.created.length + '</strong> شركة<br>';
+      if (d.skipped && d.skipped.length)  html += '⏭ تم تخطي <strong>' + d.skipped.length + '</strong> (موجودة مسبقًا)<br>';
+      if (d.errors && d.errors.length)    html += '⚠️ <strong>' + d.errors.length + '</strong> صفوف بها أخطاء';
+      sum.innerHTML = html || 'لا توجد بيانات للاستيراد';
+      if (d.errors && d.errors.length) {
+        var el = document.getElementById('import-errors');
+        el.style.display = 'block';
+        el.innerHTML = d.errors.join('<br>');
+      }
+      if (d.created && d.created.length) {
+        var closeBtn = document.querySelector('#modal-import .btn-ghost');
+        closeBtn.textContent = 'إغلاق وتحديث الصفحة';
+        closeBtn.onclick = function() { location.reload(); };
+      }
+    })
+    .catch(function() {
+      btn.disabled = false; btn.textContent = 'استيراد';
+      alert('حدث خطأ، حاول مرة أخرى');
+    });
+}
+
+// drag & drop
+document.addEventListener('DOMContentLoaded', function() {
+  var dz = document.getElementById('import-dz');
+  if (!dz) return;
+  dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.style.borderColor = 'var(--accent)'; });
+  dz.addEventListener('dragleave', function() { dz.style.borderColor = 'var(--border)'; });
+  dz.addEventListener('drop', function(e) {
+    e.preventDefault();
+    var file = e.dataTransfer.files[0];
+    if (file) { document.getElementById('import-file').files = e.dataTransfer.files; onImportFileChosen(document.getElementById('import-file')); }
+  });
+});
+
 function syncTypeStyle() {
   var invEl = document.getElementById('type-inv');
   if (!invEl) return;
@@ -184,7 +327,33 @@ function syncTypeStyle() {
   document.getElementById('type-inv-wrap').style.borderColor = invChecked ? 'var(--accent)' : 'var(--border)';
   document.getElementById('type-acc-wrap').style.borderColor = !invChecked ? 'var(--accent)' : 'var(--border)';
 }
-document.addEventListener('DOMContentLoaded', syncTypeStyle);
+document.addEventListener('DOMContentLoaded', function() {
+  syncTypeStyle();
+  // تهيئة البالت
+  var initColor = document.getElementById('company-color-val');
+  if (initColor && initColor.value) {
+    selectColor(initColor.value);
+  }
+});
 document.querySelectorAll('input[name=company_type]').forEach(function(r){r.addEventListener('change',syncTypeStyle)});
+
+function selectColor(hex) {
+  var inp = document.getElementById('company-color-val');
+  if (!inp) return;
+  inp.value = hex;
+  // تحديث حالة السواتش
+  document.querySelectorAll('.color-swatch').forEach(function(s) {
+    var active = s.dataset.color.toLowerCase() === hex.toLowerCase();
+    s.style.borderColor = active ? '#fff' : 'transparent';
+    s.style.boxShadow = active ? '0 0 0 2px ' + s.dataset.color + ', 0 0 0 4px rgba(0,0,0,.18)' : 'none';
+    s.style.transform = active ? 'scale(1.15)' : 'scale(1)';
+  });
+  // تحديث الـ custom picker
+  var picker = document.getElementById('color-custom-picker');
+  if (picker) picker.value = hex.length === 7 ? hex : '#000000';
+  // عرض النص
+  var prev = document.getElementById('color-preview');
+  if (prev) prev.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:' + hex + ';border:1px solid rgba(0,0,0,.12)"></span> ' + hex;
+}
 </script>
 {% endblock %}

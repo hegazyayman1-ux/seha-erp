@@ -34,8 +34,21 @@
   --sb-width: 210px;
   --topbar-h: 54px;
 }
+{% if active_company and active_company.color %}
+:root {
+  --accent:       {{ active_company.color }};
+  --accent-dark:  color-mix(in srgb, {{ active_company.color }}, #000 20%);
+  --accent-light: color-mix(in srgb, {{ active_company.color }}, #fff 88%);
+  --sb-bg:        color-mix(in srgb, {{ active_company.color }}, #000 78%);
+  --sb-hover:     color-mix(in srgb, {{ active_company.color }}, #000 68%);
+  --sb-active:    color-mix(in srgb, {{ active_company.color }}, #000 58%);
+  --sb-text:      color-mix(in srgb, {{ active_company.color }}, #fff 40%);
+  --sb-accent:    color-mix(in srgb, {{ active_company.color }}, #fff 28%);
+}
+{% endif %}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--body-bg);color:var(--text-primary);font-size:14px;display:flex;min-height:100vh;height:100vh;overflow:hidden}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--body-bg);color:var(--text-primary);font-size:14px;display:flex;flex-direction:column;min-height:100vh;height:100vh;overflow:hidden}
+.app-body{display:flex;flex:1;min-height:0;overflow:hidden}
 
 /* SIDEBAR */
 .sidebar{width:var(--sb-width);background:var(--sb-bg);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,0.1) transparent}
@@ -193,6 +206,21 @@ select.form-ctrl{cursor:pointer}
 .radio-opt input[type=radio]{accent-color:var(--accent);width:15px;height:15px}
 .radio-opt.selected{border-color:var(--accent);background:var(--accent-light);font-weight:500}
 
+/* COMPANY BAR */
+.co-bar{background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;height:46px;flex-shrink:0;overflow:hidden;transition:height .22s ease}
+.co-bar.collapsed{height:0}
+.co-bar-inner{display:flex;align-items:center;gap:0;flex:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;padding:0 16px}
+.co-bar-inner::-webkit-scrollbar{display:none}
+.co-bar-label{font-size:.72rem;font-weight:700;color:var(--text-secondary);flex-shrink:0;padding-left:12px;white-space:nowrap}
+.co-btn{display:inline-flex;align-items:center;justify-content:center;padding:4px 12px;border-radius:8px;border:2px solid transparent;background:transparent;cursor:pointer;height:34px;transition:all .15s;white-space:nowrap;flex-shrink:0;font-family:inherit;font-size:.8rem;font-weight:500;color:var(--text-secondary);gap:0}
+.co-btn:hover{background:var(--accent-light);color:var(--accent);border-color:var(--accent-light)}
+.co-btn.co-active{border-color:var(--accent);background:var(--accent-light);color:var(--accent);font-weight:700}
+.co-btn img{height:26px;width:auto;object-fit:contain;max-width:72px;display:block}
+.co-btn-all{font-size:.8rem}
+.co-bar-toggle{display:flex;align-items:center;gap:5px;padding:0 16px;border:none;background:transparent;cursor:pointer;font-size:.75rem;color:var(--text-secondary);flex-shrink:0;white-space:nowrap;font-family:inherit;height:100%;border-right:1px solid var(--border)}
+.co-bar-toggle:hover{color:var(--text-primary);background:var(--body-bg)}
+.co-bar-reopen{position:fixed;top:0;left:0;z-index:600;display:none;align-items:center;gap:4px;padding:4px 12px;background:#fff;border:1px solid var(--border);border-top:none;border-right:none;border-radius:0 0 8px 0;font-size:.72rem;color:var(--text-secondary);cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.co-bar-reopen:hover{color:var(--text-primary);background:var(--body-bg)}
 /* UTILS */
 .d-flex{display:flex}.align-c{align-items:center}.gap-8{gap:8px}.gap-12{gap:12px}.ms-auto{margin-right:auto}.text-center{text-align:center}
 .mt-12{margin-top:12px}.mt-16{margin-top:16px}.mb-16{margin-bottom:16px}
@@ -226,6 +254,34 @@ select.form-ctrl{cursor:pointer}
 </head>
 <body>
 
+<!-- COMPANY BAR (full-width, above sidebar+main) -->
+{% if accessible_companies %}
+<div class="co-bar" id="co-bar">
+  <div class="co-bar-inner">
+    <span class="co-bar-label">الشركة</span>
+    <button class="co-btn co-btn-all {% if not active_company %}co-active{% endif %}"
+            onclick="switchCo(0)">كل الشركات</button>
+    {% for c in accessible_companies %}
+    <button class="co-btn {% if active_company.pk == c.pk %}co-active{% endif %}"
+            onclick="switchCo({{ c.pk }})" title="{{ c.name_ar }}"
+            {% if active_company.pk == c.pk and c.color %}style="border-color:{{ c.color }};background:color-mix(in srgb,{{ c.color }},#fff 88%)"{% endif %}>
+      {% if c.logo %}<img src="{{ c.logo.url }}" alt="{{ c.name_ar }}">
+      {% else %}<span style="font-size:.8rem;font-weight:700;color:var(--text-primary)">{{ c.code }}</span>{% endif %}
+    </button>
+    {% endfor %}
+  </div>
+  <button class="co-bar-toggle" id="co-bar-toggle" onclick="toggleCoBar()">
+    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg>
+    أقفل الشريط
+  </button>
+</div>
+<button class="co-bar-reopen" id="co-bar-reopen" onclick="toggleCoBar()">
+  <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+  الشركة
+</button>
+{% endif %}
+
+<div class="app-body">
 <!-- SIDEBAR -->
 <nav class="sidebar">
   <div class="sb-brand">
@@ -341,6 +397,47 @@ select.form-ctrl{cursor:pointer}
 </div>
 
 <script>
+// Company bar
+function switchCo(id) {
+  var fd = new FormData();
+  fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+  fd.append('company_id', id);
+  // Strip company filter params so the new session scope takes effect cleanly
+  var params = new URLSearchParams(window.location.search);
+  params.delete('company_id');
+  params.delete('company');
+  var search = params.toString();
+  var nextUrl = window.location.pathname + (search ? '?' + search : '');
+  fd.append('next', nextUrl);
+  fetch('{% url "switch_company" %}', {method: 'POST', body: fd})
+    .then(function() { window.location.href = nextUrl; });
+}
+
+function toggleCoBar() {
+  var bar = document.getElementById('co-bar');
+  var reopen = document.getElementById('co-bar-reopen');
+  if (!bar) return;
+  var collapsed = bar.classList.contains('collapsed');
+  if (collapsed) {
+    bar.classList.remove('collapsed');
+    if (reopen) reopen.style.display = 'none';
+    localStorage.removeItem('co_bar_collapsed');
+  } else {
+    bar.classList.add('collapsed');
+    if (reopen) reopen.style.display = 'flex';
+    localStorage.setItem('co_bar_collapsed', '1');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  if (localStorage.getItem('co_bar_collapsed')) {
+    var bar = document.getElementById('co-bar');
+    var reopen = document.getElementById('co-bar-reopen');
+    if (bar) bar.classList.add('collapsed');
+    if (reopen) reopen.style.display = 'flex';
+  }
+});
+
 function toggleSub(id) {
   var sub = document.getElementById('sub-' + id);
   var arr = document.getElementById('arr-' + id);
@@ -366,5 +463,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% block extra_js %}{% endblock %}
+</div><!-- /.app-body -->
 </body>
 </html>

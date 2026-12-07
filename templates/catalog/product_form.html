@@ -62,6 +62,31 @@
   <div class="card" style="padding:20px;margin-bottom:16px">
     <div style="font-size:.95rem;font-weight:700;margin-bottom:18px">البيانات الأساسية</div>
 
+    <!-- ── الشركة (أول حقل — مطلوب لأزرار + البراند والتصنيف) ── -->
+    <div class="form-row" style="margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--border)">
+      <div class="form-group">
+        <label class="form-label">الشركة <span class="req">*</span></label>
+        <select name="company" class="form-ctrl {% if errors.company %}is-invalid{% endif %}" {% if product %}disabled{% endif %} required>
+          <option value="">اختر الشركة</option>
+          {% for c in companies %}
+          <option value="{{ c.pk }}"
+            {% if not product and initial.company == c.pk|stringformat:'s' %}selected
+            {% elif product and product.company_id == c.pk %}selected{% endif %}>
+            {{ c.name_ar }}
+          </option>
+          {% endfor %}
+        </select>
+        {% if product %}<input type="hidden" name="company" value="{{ product.company_id }}">{% endif %}
+        {% if errors.company %}<div class="form-err">{{ errors.company }}</div>{% endif %}
+        {% if product %}<div class="form-hint">الشركة لا تتغير بعد الإنشاء</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">الشركة المصنّعة</label>
+        <input type="text" name="manufacturer" class="form-ctrl"
+               value="{{ initial.manufacturer }}" placeholder="اختياري">
+      </div>
+    </div>
+
     <!-- ── الاسم ── -->
     <div style="margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--border)">
       <div style="font-size:.82rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px">الاسم</div>
@@ -120,7 +145,7 @@
         </div>
       </div>
 
-      <!-- اللون أو المكوّن + الحجم -->
+      <!-- اللون أو المكوّن + تفاصيل أخرى -->
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">اللون أو المكوّن</label>
@@ -128,17 +153,17 @@
                  value="{{ initial.name_color }}" placeholder="e.g. Blue" oninput="updateNamePreview()">
         </div>
         <div class="form-group">
-          <label class="form-label">الحجم</label>
-          <input type="text" name="name_size" class="form-ctrl"
-                 value="{{ initial.name_size }}" placeholder="e.g. 500ml" oninput="updateNamePreview()">
+          <label class="form-label">تفاصيل أخرى <span style="color:var(--text-muted);font-weight:400">(اختياري)</span></label>
+          <input type="text" name="name_details" class="form-ctrl"
+                 value="{{ initial.name_details }}" placeholder="e.g. Sensitive" oninput="updateNamePreview()">
         </div>
       </div>
 
-      <!-- تفاصيل أخرى -->
+      <!-- الحجم -->
       <div class="form-group" style="margin-bottom:0">
-        <label class="form-label">تفاصيل أخرى <span style="color:var(--text-muted);font-weight:400">(اختياري)</span></label>
-        <input type="text" name="name_details" class="form-ctrl"
-               value="{{ initial.name_details }}" placeholder="e.g. Sensitive" oninput="updateNamePreview()">
+        <label class="form-label">الحجم</label>
+        <input type="text" name="name_size" class="form-ctrl"
+               value="{{ initial.name_size }}" placeholder="e.g. 500ml" oninput="updateNamePreview()">
       </div>
     </div>
 
@@ -188,31 +213,6 @@
       <div class="form-hint">الكود لا يمكن تغييره بعد الإنشاء</div>
     </div>
     {% endif %}
-
-    <!-- ── الشركة + الشركة المصنّعة ── -->
-    <div class="form-row">
-      <div class="form-group">
-        <label class="form-label">الشركة <span class="req">*</span></label>
-        <select name="company" class="form-ctrl {% if errors.company %}is-invalid{% endif %}" {% if product %}disabled{% endif %} required>
-          <option value="">اختر الشركة</option>
-          {% for c in companies %}
-          <option value="{{ c.pk }}"
-            {% if not product and initial.company == c.pk|stringformat:'s' %}selected
-            {% elif product and product.company_id == c.pk %}selected{% endif %}>
-            {{ c.name_ar }}
-          </option>
-          {% endfor %}
-        </select>
-        {% if product %}<input type="hidden" name="company" value="{{ product.company_id }}">{% endif %}
-        {% if errors.company %}<div class="form-err">{{ errors.company }}</div>{% endif %}
-        {% if product %}<div class="form-hint">الشركة لا تتغير بعد الإنشاء</div>{% endif %}
-      </div>
-      <div class="form-group">
-        <label class="form-label">الشركة المصنّعة</label>
-        <input type="text" name="manufacturer" class="form-ctrl"
-               value="{{ initial.manufacturer }}" placeholder="اختياري">
-      </div>
-    </div>
 
     <!-- ── القسم + الوحدة ── -->
     <div class="form-row">
@@ -318,7 +318,7 @@
                 </select>
               </td>
               <td style="padding:6px 4px"><input type="number" name="comp_qty[]" class="form-ctrl comp-qty" value="{{ comp.quantity }}" min="1" style="text-align:center" onchange="recalcRatio()"></td>
-              <td style="padding:6px 4px"><input type="number" name="comp_ratio[]" class="form-ctrl comp-ratio" value="{{ comp.cost_ratio }}" min="0" max="100" step="0.01" style="text-align:center"></td>
+              <td style="padding:6px 4px"><input type="number" name="comp_ratio[]" class="form-ctrl comp-ratio" value="{{ comp.cost_ratio|stringformat:'.2f' }}" min="0" max="100" step="0.01" style="text-align:center" oninput="recalcRatio()"></td>
               <td style="padding:6px 4px;text-align:center"><button type="button" onclick="removeCompRow(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem">✕</button></td>
             </tr>
             {% endfor %}
@@ -462,7 +462,7 @@ function updateNamePreview() {
   var size    = (document.querySelector('[name="name_size"]')    || {}).value || '';
   var details = (document.querySelector('[name="name_details"]') || {}).value || '';
   var parts = [brand, cat, color, size, details].filter(Boolean);
-  document.getElementById('name-preview').textContent = parts.join(' · ') || '—';
+  document.getElementById('name-preview').textContent = parts.join(' ') || '—';
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -536,8 +536,12 @@ function hideInlineAdd(type) {
 function submitNewBrand() {
   var name = document.getElementById('new-brand-name').value.trim();
   if (!name) return;
+  var companySel = document.querySelector('[name="company"]');
+  var companyId = companySel ? companySel.value : '';
+  if (!companyId) { alert('اختر الشركة أولاً'); return; }
   var fd = new FormData();
   fd.append('name', name);
+  fd.append('company_id', companyId);
   fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
   fetch('{% url "catalog:brand_add" %}', {method:'POST', body:fd})
     .then(function(r) { return r.json(); })
@@ -557,8 +561,12 @@ function submitNewBrand() {
 function submitNewCategory() {
   var name = document.getElementById('new-cat-name').value.trim();
   if (!name) return;
+  var companySel = document.querySelector('[name="company"]');
+  var companyId = companySel ? companySel.value : '';
+  if (!companyId) { alert('اختر الشركة أولاً'); return; }
   var fd = new FormData();
   fd.append('name', name);
+  fd.append('company_id', companyId);
   fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
   fetch('{% url "catalog:category_add" %}', {method:'POST', body:fd})
     .then(function(r) { return r.json(); })
@@ -605,7 +613,7 @@ function addPromoComp() {
     '<td style="padding:6px 4px"><select name="comp_product[]" class="form-ctrl comp-prod-sel" onchange="recalcRatio()">' +
     '<option value="">— اختر الصنف —</option>' + opts + '</select></td>' +
     '<td style="padding:6px 4px"><input type="number" name="comp_qty[]" class="form-ctrl comp-qty" value="1" min="1" style="text-align:center" onchange="recalcRatio()"></td>' +
-    '<td style="padding:6px 4px"><input type="number" name="comp_ratio[]" class="form-ctrl comp-ratio" value="0" min="0" max="100" step="0.01" style="text-align:center"></td>' +
+    '<td style="padding:6px 4px"><input type="number" name="comp_ratio[]" class="form-ctrl comp-ratio" value="0" min="0" max="100" step="0.01" style="text-align:center" oninput="recalcRatio()"></td>' +
     '<td style="padding:6px 4px;text-align:center"><button type="button" onclick="removeCompRow(this)" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:1rem">✕</button></td>' +
     '</tr>';
   document.getElementById('promo-comps-body').insertAdjacentHTML('beforeend', row);

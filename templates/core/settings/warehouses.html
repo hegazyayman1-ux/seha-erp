@@ -12,11 +12,13 @@
     <div class="pg-title">المخازن</div>
   </div>
   <div class="pg-actions">
-    <select class="form-ctrl" style="max-width:150px;font-size:.82rem" onchange="this.form && this.form.submit()">
-      <option value="">الشركة: الكل</option>
-      {% for c in companies %}<option value="{{ c.pk }}">{{ c.name_ar }}</option>{% endfor %}
-    </select>
-    <button type="button" class="btn btn-ghost btn-sm">تصدير</button>
+    <form method="get" action="" style="display:inline">
+      <select name="company_id" class="form-ctrl" style="max-width:150px;font-size:.82rem" onchange="this.form.submit()">
+        <option value="">الشركة: الكل</option>
+        {% for c in companies %}<option value="{{ c.pk }}" {% if filter_company == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name_ar }}</option>{% endfor %}
+      </select>
+    </form>
+    <a href="{% url 'settings:warehouses_export' %}" class="btn btn-ghost btn-sm">⬇ تصدير Excel</a>
     <a href="{% url 'settings:warehouse_add' %}" class="btn btn-primary btn-sm">
       <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       إضافة مخزن
